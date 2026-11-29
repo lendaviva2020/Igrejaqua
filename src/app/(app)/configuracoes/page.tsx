@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { LogOut } from "lucide-react";
+import { SignOutForm } from "@/components/layout/sign-out-form";
+import { signOutAction } from "@/modules/identity/actions";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions/capabilities";
 import { PageHeader } from "@/components/shared/page-header";
@@ -57,6 +60,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </section>
           </>
         ) : null}
+        <section aria-labelledby="sessao" className="border-t border-linha pt-8">
+          <h2 id="sessao" className="mb-3 text-2xl">Sair da conta</h2>
+          <p className="mb-4 max-w-prose text-texto-2">Encerra a sessão neste aparelho e apaga as páginas guardadas para uso offline. Para voltar, entre com seu e-mail e senha.</p>
+          <SignOutForm action={signOutAction}>
+            <button type="submit" className="inline-flex min-h-12 items-center gap-2 rounded-full border border-borda px-6 text-sm font-semibold text-texto hover:border-perigo hover:text-perigo focus-visible:border-perigo focus-visible:text-perigo">
+              <LogOut aria-hidden="true" size={18} />Sair da conta
+            </button>
+          </SignOutForm>
+        </section>
       </div>
     </>
   );

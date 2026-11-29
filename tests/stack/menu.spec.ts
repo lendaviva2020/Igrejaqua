@@ -37,3 +37,12 @@ test.describe("menu do celular — membro", () => {
     await expect(sheet.getByRole("button", { name: "Sair da conta" })).toBeVisible();
   });
 });
+
+test.describe("configurações — sair da conta", () => {
+  test.use({ storageState: STATE("member") });
+  test("mostra o botão de sair no fim das configurações", async ({ page }) => {
+    await page.goto("/configuracoes");
+    const section = page.getByRole("region", { name: "Sair da conta" });
+    await expect(section.getByRole("button", { name: "Sair da conta" })).toBeVisible();
+  });
+});
