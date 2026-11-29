@@ -5,18 +5,22 @@ import { PageHeader } from "@/components/shared/page-header";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions/capabilities";
 import { listMinistries } from "@/modules/ministries/queries";
+import { canSeeMinistry, isChurchStaff } from "@/lib/permissions/visibility";
 import { MinistryForm } from "./ministry-form";
 
 export const metadata: Metadata = { title: "Ministérios" };
 
 export default async function MinistriesPage() {
   const ctx = await resolveChurchContext();
-  const ministries = await listMinistries(ctx.churchId);
+  const staff = isChurchStaff(ctx);
+  // Membro comum vê só os ministérios em que serve (o banco também esconde a composição dos demais).
+  const ministries = (await listMinistries(ctx.churchId)).filter((m) => canSeeMinistry(ctx, m.id));
   return (
     <>
-      <PageHeader title="Ministérios" description="Equipes e departamentos da igreja." />
+      <PageHeader title="Ministérios" description={staff ? "Equipes e departamentos da igreja." : "Os ministérios em que você serve."} />
       {ministries.length === 0 ? (
-        <EmptyState title="Nenhum ministério cadastrado">{can(ctx, "ministry.create") ? "Crie o primeiro ministério abaixo." : "A administração ainda não cadastrou ministérios."}</EmptyState>
+        staff ? <EmptyState title="Nenhum ministério cadastrado">{can(ctx, "ministry.create") ? "Crie o primeiro ministério abaixo." : "A administração ainda não cadastrou ministérios."}</EmptyState>
+          : <EmptyState title="Você ainda não serve em um ministério">Quando a liderança incluir você em um ministério, ele aparece aqui com a sua escala.</EmptyState>
       ) : (
         <ul className="divide-y divide-linha rounded-superficie border border-linha bg-superficie px-4">
           {ministries.map((m) => (

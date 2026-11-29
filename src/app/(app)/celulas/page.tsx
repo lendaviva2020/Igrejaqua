@@ -18,8 +18,8 @@ export default async function CellsPage() {
   const nameOf = new Map(members.map((m) => [m.membershipId, m.name]));
   return (
     <>
-      <PageHeader title="Células" description="Pequenos grupos que se reúnem durante a semana." />
-      {cells.length === 0 ? <EmptyState title="Nenhuma célula cadastrada">{manage ? "Crie a primeira célula abaixo." : "A administração ainda não cadastrou células."}</EmptyState> : (
+      <PageHeader title="Células" description={manage ? "Pequenos grupos que se reúnem durante a semana." : "A sua célula e os encontros."} />
+      {cells.length === 0 ? <EmptyState title={manage ? "Nenhuma célula cadastrada" : "Você ainda não participa de uma célula"}>{manage ? "Crie a primeira célula abaixo." : "Fale com a liderança para participar de uma célula. Ela aparece aqui com os encontros."}</EmptyState> : (
         <ul className="divide-y divide-linha rounded-superficie border border-linha bg-superficie px-4">
           {cells.map((c) => (
             <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-3 py-3">

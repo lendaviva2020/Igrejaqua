@@ -35,6 +35,10 @@ export async function signUpAction(input: unknown): Promise<Result<{ needsEmailC
   const emailRedirectTo = await appUrlOrNull(`/callback?next=${encodeURIComponent(safeNextPath(parsed.data.next, "/selecionar-igreja"))}`);
   if (emailRedirectTo === null) return fail("UNAVAILABLE", URL_NOT_CONFIGURED);
   const supabase = await createSupabaseServerClient();
+  // Cadastro novo nunca herda a sessão de outra conta aberta neste navegador (ex.: a administração testando o
+  // link de convite). Sem isso a pessoa continuaria navegando como a conta anterior. Só este aparelho.
+  await supabase.auth.signOut({ scope: "local" });
+  (await cookies()).delete(CHURCH_COOKIE);
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
@@ -114,4 +118,17 @@ export async function signOutAction(): Promise<never> {
   await supabase.auth.signOut();
   (await cookies()).delete(CHURCH_COOKIE);
   redirect("/login");
+}
+
+/**
+ * "Não é você?": encerra a sessão deste aparelho e volta ao login, retornando depois ao mesmo caminho interno
+ * (ex.: o link de convite). O destino passa pelo filtro anti open-redirect.
+ */
+export async function switchAccountAction(formData: FormData): Promise<never> {
+  const raw = formData.get("next");
+  const next = safeNextPath(typeof raw === "string" ? raw : null, "/selecionar-igreja");
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut({ scope: "local" });
+  (await cookies()).delete(CHURCH_COOKIE);
+  redirect(`/login?next=${encodeURIComponent(next)}`);
 }

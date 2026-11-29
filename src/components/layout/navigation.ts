@@ -1,4 +1,5 @@
 import { can, type AuthContext } from "@/lib/permissions/capabilities";
+import { canSeeAvailability, isChurchStaff } from "@/lib/permissions/visibility";
 
 /**
  * Modelo único da navegação do app autenticado: barra lateral (desktop), barra inferior + folha
@@ -53,8 +54,8 @@ export function buildNavigation(ctx: AuthContext, unread: number): Navigation {
       items: [
         { href: "/agenda", label: "Agenda", icon: "agenda", description: "Cultos, ensaios e eventos." },
         { href: "/repertorio", label: "Repertório", icon: "repertorio", description: "Músicas, cifras e tons." },
-        { href: "/ministerios", label: "Ministérios", icon: "ministerios", description: "Equipes, funções e escalas." },
-        { href: "/disponibilidade", label: "Disponibilidade", icon: "disponibilidade", description: "Dias em que você não pode servir." },
+        { href: "/ministerios", label: "Ministérios", icon: "ministerios", description: isChurchStaff(ctx) ? "Equipes, funções e escalas." : "Os ministérios em que você serve." },
+        ...when(canSeeAvailability(ctx), { href: "/disponibilidade", label: "Disponibilidade", icon: "disponibilidade", description: "Dias em que você não pode servir." }),
       ],
     },
     {
@@ -63,7 +64,7 @@ export function buildNavigation(ctx: AuthContext, unread: number): Navigation {
       items: [
         { href: "/oracao", label: "Oração", icon: "oracao", description: "Pedidos de oração, inclusive anônimos." },
         { href: "/comunicados", label: "Comunicados", icon: "comunicados", description: "Avisos e devocionais da igreja." },
-        { href: "/celulas", label: "Células", icon: "celulas", description: "Grupos e encontros nas casas." },
+        { href: "/celulas", label: "Células", icon: "celulas", description: isChurchStaff(ctx) ? "Grupos e encontros nas casas." : "A sua célula e os encontros." },
         ...when(can(ctx, "family.view"), { href: "/familias", label: "Famílias", icon: "familias", description: "Quem é da mesma casa." }),
         ...when(can(ctx, "visitor.manage"), { href: "/visitantes", label: "Visitantes", icon: "visitantes", description: "Quem visitou e o acompanhamento." }),
         ...when(can(ctx, "member.invite"), { href: "/membros", label: "Membros", icon: "membros", description: "Convites, entradas e papéis." }),

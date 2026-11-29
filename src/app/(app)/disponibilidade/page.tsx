@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { canSeeAvailability } from "@/lib/permissions/visibility";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { resolveChurchContext } from "@/lib/auth/context";
@@ -12,6 +14,7 @@ const fmt = (d: string): string => dateFmt.format(new Date(`${d}T00:00:00Z`));
 
 export default async function AvailabilityPage() {
   const ctx = await resolveChurchContext();
+  if (!canSeeAvailability(ctx)) notFound();
   const items = await listMyUnavailabilities(ctx.churchId);
   return (
     <>

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions/capabilities";
 import { getMinistryDetail } from "@/modules/ministries/member-queries";
+import { canSeeMinistry } from "@/lib/permissions/visibility";
 import { AddMemberForm, MemberCard } from "./members-client";
 
 export const metadata: Metadata = { title: "Ministério" };
@@ -16,6 +17,7 @@ export default async function MinistryPage({ params }: { params: Promise<{ minis
   if (!idParsed.success) notFound();
   const ministryId = idParsed.data;
   const ctx = await resolveChurchContext();
+  if (!canSeeMinistry(ctx, ministryId)) notFound();
   const detail = await getMinistryDetail(ctx.churchId, ministryId);
   if (detail === null) notFound();
   const canManage = can(ctx, "ministry.members.manage", ministryId);

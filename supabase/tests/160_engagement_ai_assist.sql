@@ -159,3 +159,21 @@ select tests.denied('quem é de fora não usa a IA da igreja', format($q$select 
 reset role;
 
 \echo 'OK 160_engagement_ai_assist'
+
+-- ===== Visibilidade do membro comum (20261129000300) =====
+insert into public.ministries (church_id, name, slug) values (:'ch','Diaconia','diaconia-eng') returning id as min2 \gset
+select tests.login('00000000-0000-0000-0000-000000e9e003','m2@eng.test');
+set role authenticated;
+select tests.eq('membro sem ministério não vê integrantes de ministério', (select count(*) from public.ministry_memberships where church_id = :'ch'), 0);
+select tests.eq('mas lê o nome dos ministérios (rótulos de comunicados e agenda)', (select count(*) from public.ministries where church_id = :'ch'), 2);
+reset role;
+select tests.login('00000000-0000-0000-0000-000000e9e002','m1@eng.test');
+set role authenticated;
+select tests.eq('integrante vê só o próprio ministério e os colegas', (select count(*) from public.ministry_memberships where church_id = :'ch' and ministry_id = :'min'), 2);
+reset role;
+select tests.login('00000000-0000-0000-0000-000000e9e001','dono@eng.test');
+set role authenticated;
+select tests.eq('administração vê todos os integrantes', (select count(*) from public.ministry_memberships where church_id = :'ch'), 2);
+reset role;
+
+\echo 'OK visibilidade'

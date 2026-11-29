@@ -21,7 +21,14 @@ describe("navegação do app", () => {
   it("membro não vê módulos que a página negaria (sem link para 404)", () => {
     const visible = hrefs(member);
     for (const hidden of ["/familias", "/visitantes", "/membros", "/financeiro"]) expect(visible).not.toContain(hidden);
-    for (const shown of ["/dashboard", "/agenda", "/repertorio", "/oracao", "/biblia", "/comunicados", "/contribuir", "/disponibilidade", "/notificacoes", "/celulas", "/ministerios", "/configuracoes"]) expect(visible).toContain(shown);
+    for (const shown of ["/dashboard", "/agenda", "/repertorio", "/oracao", "/biblia", "/comunicados", "/contribuir", "/notificacoes", "/celulas", "/ministerios", "/configuracoes"]) expect(visible).toContain(shown);
+    // Decisão 2026-11-29: Disponibilidade só para quem pode ser escalado.
+    expect(visible).not.toContain("/disponibilidade");
+  });
+
+  it("membro que serve em um ministério vê Disponibilidade", () => {
+    const serving: AuthContext = { ...member, ministryPermissions: { "22222222-2222-4222-8222-222222222222": [] } };
+    expect(hrefs(serving)).toContain("/disponibilidade");
   });
 
   it("liderança com gestão de membros vê Famílias e Visitantes, mas não Financeiro nem Membros", () => {

@@ -65,6 +65,7 @@ export function JoinWithCodeForm({ initialCode = "", onDoneHref = "/dashboard" }
     start(async () => {
       const r = await joinWithCodeAction(v);
       if (!r.ok) { setError(r.error.message); return; }
+      if (r.data.alreadyMember) { setError(`Esta conta já faz parte de ${r.data.churchName ?? "desta igreja"}. Escolha a igreja na lista acima.`); return; }
       if (r.data.status === "active") { router.replace(onDoneHref); router.refresh(); return; }
       setRequested(r.data.churchName ?? "a igreja");
       router.refresh();

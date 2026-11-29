@@ -148,7 +148,7 @@ reset role;
 select tests.login('00000000-0000-0000-0000-0000000000e4','c4@w2.test');
 set role authenticated;
 select tests.eq('não participante não vê reuniões', (select count(*) from public.cell_meetings), 0);
-select tests.eq('mas vê a lista de células', (select count(*) from public.cell_groups), 1);
+select tests.eq('nem vê células de que não participa (decisão 2026-11-29)', (select count(*) from public.cell_groups), 0);
 reset role;
 
 -- ===== Livro-caixa =====

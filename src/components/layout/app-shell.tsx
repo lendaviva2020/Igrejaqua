@@ -8,14 +8,16 @@ import { SideNav } from "./nav-links";
 import type { Navigation } from "./navigation";
 import { SignOutForm } from "./sign-out-form";
 
-export const ROLE_LABEL = { admin: "Administração", leader: "Liderança", member: "Membro" } as const;
+import { ROLE_LABEL } from "./app-shell-labels";
+
+export { ROLE_LABEL };
 
 /**
  * Estrutura do app autenticado.
  * - ≥ 768 px: barra lateral fixa com todos os módulos agrupados (rola sozinha se a tela for baixa).
  * - < 768 px: cabeçalho com igreja e notificações + barra inferior com o botão Menu (todos os módulos).
  */
-export function AppShell({ churchName, role, navigation, unread, children }: { churchName: string; role: keyof typeof ROLE_LABEL; navigation: Navigation; unread: number; children: ReactNode }) {
+export function AppShell({ churchName, role, email, navigation, unread, children }: { churchName: string; role: keyof typeof ROLE_LABEL; email: string; navigation: Navigation; unread: number; children: ReactNode }) {
   const primaryHrefs = navigation.primary.map((i) => i.href);
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr] lg:grid-cols-[16.5rem_1fr]">
@@ -30,7 +32,8 @@ export function AppShell({ churchName, role, navigation, unread, children }: { c
         <nav aria-label="Seções" className="flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
           <SideNav groups={navigation.groups} primaryHrefs={primaryHrefs} />
         </nav>
-        <SignOutForm action={signOutAction} className="border-t border-linha p-2">
+        <p className="border-t border-linha px-5 pt-3 text-xs text-texto-2">Conectado como<span className="block truncate font-medium text-texto" title={email}>{email}</span></p>
+        <SignOutForm action={signOutAction} className="p-2">
           <button type="submit" className="flex min-h-11 w-full items-center gap-3 rounded-controle px-3 text-sm text-texto-2 hover:bg-superficie hover:text-texto">
             <LogOut aria-hidden="true" size={18} strokeWidth={1.75} />Sair
           </button>
@@ -54,7 +57,7 @@ export function AppShell({ churchName, role, navigation, unread, children }: { c
         <main id="conteudo" className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">{children}</main>
       </div>
 
-      <MobileNav groups={navigation.groups} primary={navigation.primary} churchName={churchName} roleLabel={ROLE_LABEL[role]} hasUnread={unread > 0} signOut={signOutAction} />
+      <MobileNav groups={navigation.groups} primary={navigation.primary} churchName={churchName} roleLabel={ROLE_LABEL[role]} email={email} hasUnread={unread > 0} signOut={signOutAction} />
     </div>
   );
 }

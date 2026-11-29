@@ -52,11 +52,12 @@ function SheetTile({ item, active, onSamePage }: { item: NavItem; active: boolea
  * Navegação do celular (< 768 px): quatro destinos fixos e o botão Menu, que abre uma folha com
  * TODOS os módulos que o papel da pessoa permite, agrupados por assunto.
  */
-export function MobileNav({ groups, primary, churchName, roleLabel, hasUnread, signOut }: {
+export function MobileNav({ groups, primary, churchName, roleLabel, email, hasUnread, signOut }: {
   groups: readonly NavGroup[];
   primary: readonly NavItem[];
   churchName: string;
   roleLabel: string;
+  email: string;
   hasUnread: boolean;
   signOut: () => Promise<never>;
 }) {
@@ -111,6 +112,7 @@ export function MobileNav({ groups, primary, churchName, roleLabel, hasUnread, s
             <div className="min-w-0">
               <h2 id={`${SHEET_ID}-titulo`} className="truncate text-xl">{churchName}</h2>
               <p className="text-sm text-texto-2">{roleLabel}</p>
+              <p className="truncate text-xs text-texto-2" title={email}>Conectado como {email}</p>
             </div>
             <button type="button" onClick={close} aria-label="Fechar menu" className="flex size-11 shrink-0 items-center justify-center rounded-full border border-linha text-texto-2 hover:text-texto">
               <X aria-hidden="true" size={20} />
