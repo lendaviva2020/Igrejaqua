@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CalendarCheck, Check, CheckCircle2, ChevronRight, HandHeart, Heart, Music2, ShieldCheck, UsersRound, Users } from "lucide-react";
-import type { ReactNode } from "react";
-import { DashboardPreview, StagePreview } from "@/components/marketing/landing-previews";
+import { ArrowRight, Building2, CalendarCheck, Check, ChevronDown, Music2, ShieldCheck, UsersRound, HandHeart, type LucideIcon } from "lucide-react";
+import { DevicesPreview } from "@/components/marketing/devices-preview";
+import { FeaturesCollage } from "@/components/marketing/features-collage";
+import { PlatformTour } from "@/components/marketing/platform-tour";
 import { SocialIcon } from "@/components/marketing/social-icons";
 import { BrandName, Logo } from "@/components/shared/logo";
 import { siteConfig } from "@/lib/site";
@@ -16,28 +17,47 @@ export const metadata: Metadata = {
   openGraph: { url: "/", title: "IGREJAQUA · Gestão de igreja, escalas e louvor", description: HOME_DESCRIPTION },
 };
 
-const FEATURES = [
-  { icon: UsersRound, title: "Pessoas e ministérios", description: "Organize membros, equipes, funções e lideranças em um só lugar. Cada pessoa sabe onde serve e com quem pode contar." },
-  { icon: CalendarCheck, title: "Escalas sem confusão", description: "Monte escalas considerando disponibilidade, funções e participação. Envie convites e acompanhe as confirmações." },
-  { icon: Music2, title: "Louvor organizado", description: "Centralize repertório, cifras, tons e setlists. A equipe chega ao ensaio sabendo o que tocar." },
-  { icon: Heart, title: "Comunidade conectada", description: "Compartilhe avisos, devocionais e pedidos de oração, inclusive anônimos. A igreja fica próxima também durante a semana." },
-] as const;
 
-const STEPS = [
-  { title: "Organize sua igreja", description: "Cadastre ministérios e convide as pessoas. Cada uma recebe acesso de acordo com a sua função." },
-  { title: "Planeje a semana", description: "Crie cultos, ensaios e eventos. Organize equipes, horários, repertórios e disponibilidades." },
-  { title: "Caminhe em unidade", description: "Todos acompanham suas escalas, recebem avisos e sabem o que precisa ser feito." },
-] as const;
+const FATOS: readonly { readonly Icone: LucideIcon; readonly titulo: string; readonly texto: string }[] = [
+  { Icone: Building2, titulo: "Gestão da igreja", texto: "Membros, ministérios e lideranças" },
+  { Icone: CalendarCheck, titulo: "Escalas sem confusão", texto: "Disponibilidade e confirmações" },
+  { Icone: Music2, titulo: "Louvor completo", texto: "Repertório, cifras e Modo Palco" },
+  { Icone: UsersRound, titulo: "Comunidade ativa", texto: "Avisos, devocionais e oração" },
+  { Icone: ShieldCheck, titulo: "Segurança e privacidade", texto: "Dados separados por igreja" },
+];
 
-const STAGE_POINTS = ["Repertório centralizado e organizado", "Cifras com troca de tom na hora", "Setlist preparado para cada celebração", "Modo Palco com leitura confortável"] as const;
-const AI_STEPS = ["A inteligência artificial sugere", "A liderança revisa e ajusta", "Só então é publicado"] as const;
+const RECURSOS: readonly string[] = ["Agenda e eventos", "Escalas e confirmações", "Repertório e cifras", "Pedidos de oração", "Avisos e comunicados", "Financeiro e contribuições"];
 
-function SectionLabel({ children }: { children: ReactNode }) {
+interface Plano {
+  readonly nome: string;
+  readonly para: string;
+  readonly preco: number;
+  readonly itens: readonly string[];
+  readonly destaque: boolean;
+  readonly acao: "cadastro" | "contato";
+}
+
+const PLANOS: readonly Plano[] = [
+  { nome: "Essencial", para: "Para igrejas em crescimento", preco: 49, destaque: false, acao: "cadastro", itens: ["Gestão de membros", "Agenda e escalas", "Repertório básico"] },
+  { nome: "Pro", para: "Para igrejas ativas", preco: 89, destaque: true, acao: "cadastro", itens: ["Todos os recursos Essencial", "Modo Palco completo", "IA como apoio, desligada até a igreja ativar"] },
+  { nome: "Corporativo", para: "Para grandes igrejas", preco: 149, destaque: false, acao: "contato", itens: ["Todos os recursos Pro", "Suporte prioritário"] },
+];
+
+const PERGUNTAS: readonly { readonly pergunta: string; readonly resposta: string }[] = [
+  { pergunta: "Preciso instalar algum aplicativo?", resposta: "Não é preciso baixar nada em loja. O IGREJAQUA abre no navegador do celular e pode ser adicionado à tela inicial, como um aplicativo." },
+  { pergunta: "Os dados da minha igreja ficam misturados com os de outras?", resposta: "Não. Cada igreja tem os seus dados separados, e cada pessoa só enxerga o que a sua função permite: administração, liderança ou membro." },
+  { pergunta: "A inteligência artificial publica alguma coisa sozinha?", resposta: "Não. Os recursos de inteligência artificial vêm desligados e só funcionam se a igreja ativar. Eles apenas sugerem; a liderança revisa, ajusta e publica." },
+  { pergunta: "E se a internet cair na hora do culto?", resposta: "As páginas do Modo Palco que você já abriu ficam guardadas no aparelho para abrir de novo se a conexão cair. O que você ainda não abriu precisa de internet." },
+  { pergunta: "Posso testar antes de decidir?", resposta: "Pode. Criar a conta da igreja é gratuito: você cadastra a igreja, convida a equipe e conhece o sistema." },
+];
+
+const BOTAO_OURO = "inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-ambar px-7 text-sm font-semibold text-sobre-ambar transition hover:bg-ambar-claro";
+
+function Eyebrow({ children, sobreClaro = false }: { children: string; sobreClaro?: boolean }) {
   return (
-    <div className="mb-5 flex items-center gap-3">
-      <span className="h-px w-8 bg-ambar" aria-hidden="true" />
-      <span className="text-xs font-semibold uppercase tracking-[2px] text-ambar-claro">{children}</span>
-    </div>
+    <p className={`mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[2px] ${sobreClaro ? "text-ambar-tinta" : "text-ambar-claro"}`}>
+      <span className={`h-px w-8 ${sobreClaro ? "bg-ambar-tinta" : "bg-ambar"}`} aria-hidden="true" />{children}
+    </p>
   );
 }
 
@@ -51,146 +71,145 @@ export default function HomePage() {
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-ambar focus:p-3 focus:text-sobre-ambar">Pular para o conteúdo</a>
 
       <header className="sticky top-0 z-50 border-b border-linha bg-fundo/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
           <Link href="/" className="flex items-center gap-3" aria-label="IGREJAQUA, início">
             <Logo size={34} decorative />
             <BrandName className="text-[19px]" />
           </Link>
           <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">
-            {[["#plataforma", "Plataforma"], ["#louvor", "Louvor"], ["#como-funciona", "Como funciona"], ["#comecar", "Começar"]].map(([href, label]) => (
+            {[["#inicio", "Início"], ["#plataforma", "Funcionalidades"], ["#planos", "Planos"], ["#perguntas", "Perguntas"]].map(([href, label]) => (
               <a key={href} href={href} className="text-sm text-texto-2 transition hover:text-texto">{label}</a>
             ))}
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link href="/login" className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-texto-2 transition hover:text-texto">Entrar</Link>
-            <Link href="/cadastro" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ambar px-5 text-sm font-semibold text-sobre-ambar transition hover:bg-ambar-claro">Criar conta<ArrowUpRight size={14} aria-hidden="true" /></Link>
+            <Link href="/cadastro" className="inline-flex min-h-11 items-center rounded-full bg-ambar px-4 text-sm font-semibold text-sobre-ambar transition hover:bg-ambar-claro sm:px-5">
+              <span className="sm:hidden">Testar grátis</span><span className="hidden sm:inline">Testar gratuitamente</span>
+            </Link>
           </div>
         </div>
       </header>
 
       <main id="conteudo">
-        <section className="relative px-5 pb-24 pt-16 sm:px-8 sm:pt-24 lg:pb-32 lg:pt-28">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-40 top-0 size-[600px] rounded-full bg-ambar/15 blur-3xl" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-16 lg:grid-cols-[0.9fr_1.1fr]">
+        <section id="inicio" aria-labelledby="abertura-titulo" className="relative overflow-hidden bg-gradient-to-b from-fundo via-fundo to-superficie px-5 pb-16 pt-12 sm:px-8 sm:pt-20 lg:pb-20 lg:pt-24">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-2/3 brilho-ambar opacity-70" />
+          <svg aria-hidden="true" viewBox="0 0 1440 220" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full text-ambar/25 sm:h-52">
+            <path d="M0 160 C 380 40, 900 260, 1440 70" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M0 190 C 420 80, 940 280, 1440 110" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+          </svg>
+          <div className="relative mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1fr_1.05fr] lg:gap-8">
             <div className="max-w-xl">
-              <SectionLabel>Organização que aproxima</SectionLabel>
-              <h1 className="text-[36px] leading-[1.18] sm:text-[46px] lg:text-[50px]">
-                Uma igreja conectada começa com <span className="italic text-ambar-claro">pessoas unidas.</span>
-              </h1>
-              <p className="mt-7 max-w-lg text-base leading-7 text-texto-2 sm:text-[17px]">
-                Organize ministérios, escalas, cultos, ensaios e louvor em um só lugar. Menos desencontro na organização, mais tempo para cuidar de pessoas e servir com propósito.
+              <Eyebrow>Plataforma completa</Eyebrow>
+              <h1 id="abertura-titulo" className="text-[38px] leading-[1.1] tracking-[-0.01em] sm:text-[52px] lg:text-[58px]">Sua igreja mais organizada, conectada e preparada para <span className="text-ambar-claro">servir.</span></h1>
+              <p className="mt-7 max-w-lg text-[17px] leading-8 text-texto-2 sm:text-[18px]">
+                O IGREJAQUA reúne escalas, cultos, ensaios, louvor e comunidade em um só lugar, com uma experiência simples para toda a igreja.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Link href="/cadastro" className="inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-ambar px-7 text-sm font-semibold text-sobre-ambar transition hover:bg-ambar-claro">Criar conta da igreja<ArrowRight size={16} aria-hidden="true" /></Link>
-                <a href="#plataforma" className="inline-flex min-h-12 items-center justify-center rounded-full border border-borda bg-superficie px-7 text-sm font-semibold text-texto transition hover:border-ambar">Explorar recursos</a>
+                <Link href="/cadastro" className={BOTAO_OURO}>Testar gratuitamente<ArrowRight size={16} aria-hidden="true" /></Link>
+                <a href="#plataforma" className="inline-flex min-h-12 items-center justify-center rounded-full border border-borda px-7 text-sm font-semibold text-texto transition hover:border-ambar">Conheça a plataforma</a>
               </div>
-              <ul className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-linha pt-6 text-sm text-texto-2">
-                <li className="flex items-center gap-2"><ShieldCheck size={16} className="text-ambar-claro" aria-hidden="true" />Acesso organizado por função</li>
-                <li className="flex items-center gap-2"><Users size={16} className="text-ambar-claro" aria-hidden="true" />Feito para comunidades</li>
-              </ul>
             </div>
-            <DashboardPreview churchName={site.churchName ?? "Sua igreja"} />
+            <figure className="flex justify-center">
+              <DevicesPreview />
+              <figcaption className="sr-only">Ilustração do IGREJAQUA em um notebook e em um celular: painel da igreja, agenda, escalas da semana e a tela Minha semana.</figcaption>
+            </figure>
           </div>
         </section>
 
-        <section aria-label="Posicionamento" className="border-y border-linha bg-superficie px-5 py-7 sm:px-8">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 text-center md:flex-row md:text-left">
-            <p className="max-w-md text-sm font-medium leading-6 text-texto-2">A organização acontece nos bastidores. O cuidado com as pessoas continua sendo o centro.</p>
-            <ul className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-xs font-semibold uppercase tracking-[1.4px] text-texto-2">
-              {["Ministérios", "Agenda", "Louvor", "Comunidade"].map((t) => <li key={t} className="flex items-center gap-7 first:before:hidden before:size-1 before:rounded-full before:bg-ambar before:content-['']">{t}</li>)}
-            </ul>
-          </div>
+        <section aria-label="Recursos principais" className="border-y border-linha bg-superficie px-5 py-10 sm:px-8">
+          <ul className="mx-auto grid max-w-7xl gap-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-0">
+            {FATOS.map(({ Icone, titulo, texto }) => (
+              <li key={titulo} className="flex flex-col items-center text-center lg:border-l lg:border-linha lg:px-4 lg:first:border-l-0">
+                <Icone size={34} strokeWidth={1.4} className="text-ambar" aria-hidden="true" />
+                <p className="mt-4 font-display text-[15px] font-bold text-texto">{titulo}</p>
+                <p className="mt-1.5 max-w-[11rem] text-[13px] leading-5 text-texto-2">{texto}</p>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section id="plataforma" aria-labelledby="plataforma-titulo" className="scroll-mt-20 px-5 py-24 sm:px-8 lg:py-28">
-          <div className="mx-auto grid max-w-7xl gap-14 lg:grid-cols-[0.8fr_1.2fr]">
+        <PlatformTour />
+
+        <section id="recursos" aria-labelledby="recursos-titulo" className="scroll-mt-20 bg-texto px-5 py-24 text-tinta sm:px-8 lg:py-32">
+          <div className="mx-auto grid max-w-7xl items-center gap-16 lg:grid-cols-[0.9fr_1.1fr]">
             <div>
-              <SectionLabel>Uma plataforma para servir melhor</SectionLabel>
-              <h2 id="plataforma-titulo" className="max-w-lg text-[28px] leading-[1.25] sm:text-[34px]">Tudo que sua igreja precisa para caminhar em unidade.</h2>
-              <p className="mt-6 max-w-md text-[15px] leading-7 text-texto-2">Informações espalhadas em conversas, planilhas e anotações dificultam a rotina. O IGREJAQUA reúne a organização da igreja em um ambiente simples, claro e acessível.</p>
-              <a href="#louvor" className="mt-8 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ambar-claro hover:text-texto">Conheça o louvor<ChevronRight size={16} aria-hidden="true" /></a>
+              <Eyebrow sobreClaro>Tudo em um só lugar</Eyebrow>
+              <h2 id="recursos-titulo" className="max-w-md text-[30px] leading-[1.15] text-tinta sm:text-[42px]">Recursos pensados para a realidade da igreja</h2>
+              <p className="mt-6 max-w-md text-[16px] leading-8 text-tinta-2">Do planejamento de cultos à comunicação com a igreja, o IGREJAQUA reúne o que você precisa de forma intuitiva e segura.</p>
+              <ul className="mt-8 grid gap-x-8 gap-y-3.5 sm:grid-cols-2">
+                {RECURSOS.map((item) => (
+                  <li key={item} className="flex items-center gap-3 text-[15px] text-tinta"><Check size={16} strokeWidth={2.4} className="shrink-0 text-ambar-tinta" aria-hidden="true" />{item}</li>
+                ))}
+              </ul>
+              <Link href="/cadastro" className="mt-10 inline-flex min-h-12 items-center gap-3 rounded-full border border-tinta/40 px-7 text-sm font-semibold text-tinta transition hover:border-tinta hover:bg-tinta/5">Começar agora<ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {FEATURES.map(({ icon: Icon, title, description }) => (
-                <article key={title} className="group rounded-2xl border border-linha bg-superficie p-6 transition duration-300 hover:-translate-y-1 hover:border-ambar">
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-superficie-2 text-ambar-claro transition group-hover:bg-ambar group-hover:text-sobre-ambar"><Icon size={20} strokeWidth={1.7} aria-hidden="true" /></span>
-                  <h3 className="mt-7 text-[17px]">{title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-texto-2">{description}</p>
+            <FeaturesCollage />
+          </div>
+        </section>
+
+        <section id="planos" aria-labelledby="planos-titulo" className="scroll-mt-20 px-5 py-24 sm:px-8 lg:py-32">
+          <div className="mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <Eyebrow>Planos flexíveis</Eyebrow>
+              <h2 id="planos-titulo" className="max-w-sm text-[30px] leading-[1.15] sm:text-[42px]">Escolha o plano ideal para a sua igreja</h2>
+              <p className="mt-6 max-w-sm text-[16px] leading-8 text-texto-2">Planos mensais, sem burocracia.</p>
+              <a href="#perguntas" className="mt-8 inline-flex min-h-12 items-center gap-3 rounded-full border border-borda px-7 text-sm font-semibold text-texto transition hover:border-ambar">Perguntas frequentes<ArrowRight size={16} aria-hidden="true" /></a>
+            </div>
+            <div className="grid gap-5 md:grid-cols-3">
+              {PLANOS.map((plano) => (
+                <article key={plano.nome} className={`relative flex flex-col rounded-2xl bg-papel p-6 text-tinta ${plano.destaque ? "ring-2 ring-ambar md:-my-4 md:py-10" : ""}`}>
+                  {plano.destaque ? <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-ambar px-3 py-1 text-xs font-semibold text-sobre-ambar">Mais popular</span> : null}
+                  <h3 className="text-center text-[20px] text-tinta">{plano.nome}</h3>
+                  <p className="mt-1 text-center text-[13px] text-tinta-2">{plano.para}</p>
+                  <p className="mt-6 text-center text-tinta"><span className="text-[15px] font-semibold">R$ </span><span className="font-display text-[40px] font-bold leading-none">{plano.preco}</span><span className="text-[14px] text-tinta-2">/mês</span></p>
+                  <ul className="mt-6 flex-1 space-y-3">
+                    {plano.itens.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5 text-[14px] leading-5 text-tinta"><Check size={15} strokeWidth={2.4} className="mt-0.5 shrink-0 text-ambar-tinta" aria-hidden="true" />{item}</li>
+                    ))}
+                  </ul>
+                  {plano.acao === "cadastro" ? (
+                    <Link href="/cadastro" className={`mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition ${plano.destaque ? "bg-ambar text-sobre-ambar hover:bg-ambar-claro" : "border border-tinta/40 text-tinta hover:border-tinta hover:bg-tinta/5"}`}>Começar agora<ArrowRight size={15} aria-hidden="true" /></Link>
+                  ) : site.contactEmail ? (
+                    <a href={`mailto:${site.contactEmail}`} className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-tinta/40 text-sm font-semibold text-tinta transition hover:border-tinta hover:bg-tinta/5">Falar com um consultor<ArrowRight size={15} aria-hidden="true" /></a>
+                  ) : (
+                    <Link href="/cadastro" className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-tinta/40 text-sm font-semibold text-tinta transition hover:border-tinta hover:bg-tinta/5">Começar agora<ArrowRight size={15} aria-hidden="true" /></Link>
+                  )}
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="louvor" aria-labelledby="louvor-titulo" className="scroll-mt-20 border-y border-linha bg-superficie px-5 py-24 text-texto sm:px-8 lg:py-28">
-          <div className="mx-auto grid max-w-7xl items-center gap-16 lg:grid-cols-2">
+        <section id="perguntas" aria-labelledby="perguntas-titulo" className="scroll-mt-20 border-t border-linha bg-superficie px-5 py-24 sm:px-8 lg:py-32">
+          <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.8fr_1.2fr]">
             <div>
-              <SectionLabel>Um cuidado especial com o louvor</SectionLabel>
-              <h2 id="louvor-titulo" className="max-w-xl text-[28px] leading-[1.25] sm:text-[36px]">O ensaio começa antes de a equipe chegar.</h2>
-              <p className="mt-6 max-w-lg text-[15px] leading-7 text-texto-2">Repertório, cifras, tons e setlists reunidos em um ambiente pensado para músicos e equipes de louvor. Mais clareza na preparação e tranquilidade na hora de ministrar.</p>
-              <ul className="mt-8 space-y-4">
-                {STAGE_POINTS.map((item) => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-texto"><span className="flex size-5 items-center justify-center rounded-full bg-ambar/15 text-ambar-claro"><Check size={12} aria-hidden="true" /></span>{item}</li>
-                ))}
-              </ul>
-              <Link href="/cadastro" className="mt-10 inline-flex min-h-12 items-center gap-3 rounded-full bg-ambar px-7 text-sm font-semibold text-sobre-ambar transition hover:bg-ambar-claro">Começar pelo louvor<ArrowRight size={16} aria-hidden="true" /></Link>
+              <Eyebrow>Dúvidas</Eyebrow>
+              <h2 id="perguntas-titulo" className="max-w-sm text-[30px] leading-[1.15] sm:text-[42px]">Perguntas frequentes</h2>
             </div>
-            <StagePreview />
-          </div>
-        </section>
-
-        <section id="como-funciona" aria-labelledby="como-titulo" className="scroll-mt-20 px-5 py-24 sm:px-8 lg:py-28">
-          <div className="mx-auto max-w-7xl">
-            <div className="mx-auto max-w-2xl text-center">
-              <div className="flex justify-center"><SectionLabel>Uma rotina mais clara</SectionLabel></div>
-              <h2 id="como-titulo" className="text-[28px] leading-[1.25] sm:text-[34px]">Menos tarefas desencontradas. Mais tempo para o que importa.</h2>
-              <p className="mt-5 text-[15px] leading-7 text-texto-2">Uma rotina organizada ajuda cada pessoa a entender seu papel e participar com mais tranquilidade.</p>
-            </div>
-            <ol className="mt-16 grid gap-10 md:grid-cols-3">
-              {STEPS.map((step, index) => (
-                <li key={step.title} className="relative">
-                  {index !== STEPS.length - 1 ? <div aria-hidden="true" className="absolute left-14 top-6 hidden h-px w-[calc(100%-24px)] bg-linha md:block" /> : null}
-                  <span className="relative flex size-12 items-center justify-center rounded-full border border-ambar bg-fundo text-sm font-semibold text-ambar-claro">{index + 1}</span>
-                  <h3 className="mt-6 text-lg">{step.title}</h3>
-                  <p className="mt-3 max-w-sm text-sm leading-6 text-texto-2">{step.description}</p>
-                </li>
+            <div className="max-w-2xl divide-y divide-linha border-y border-linha">
+              {PERGUNTAS.map(({ pergunta, resposta }) => (
+                <details key={pergunta} name="perguntas" className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 py-4 font-display text-[17px] font-bold text-texto marker:content-none [&::-webkit-details-marker]:hidden">
+                    {pergunta}
+                    <ChevronDown size={20} className="shrink-0 text-ambar-claro transition-transform duration-300 group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <p className="pb-6 pr-10 text-[15px] leading-7 text-texto-2">{resposta}</p>
+                </details>
               ))}
-            </ol>
-          </div>
-        </section>
-
-        <section aria-labelledby="ia-titulo" className="px-5 pb-24 sm:px-8">
-          <div className="mx-auto grid max-w-7xl overflow-hidden rounded-3xl border border-linha bg-superficie lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="p-8 sm:p-12 lg:p-14">
-              <SectionLabel>Inteligência como apoio</SectionLabel>
-              <h2 id="ia-titulo" className="max-w-xl text-[26px] leading-[1.25] sm:text-[32px]">Tecnologia para ajudar. Pessoas para decidir.</h2>
-              <p className="mt-5 max-w-lg text-[15px] leading-7 text-texto-2">Os recursos de inteligência artificial vêm desligados e só funcionam se a igreja ativar. Eles apenas sugerem, como escalas e repertórios, e as decisões continuam nas mãos das lideranças.</p>
-              <p className="mt-7 flex items-center gap-3 text-sm font-medium text-ambar-claro"><ShieldCheck size={18} aria-hidden="true" />Nada é publicado sem revisão de uma pessoa responsável</p>
-            </div>
-            <div className="flex items-center justify-center bg-superficie-2 p-8 sm:p-12">
-              <ol className="w-full max-w-sm space-y-3">
-                {AI_STEPS.map((t, i) => (
-                  <li key={t} className="flex items-center gap-4 rounded-2xl border border-linha bg-superficie p-4">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ambar text-sm font-semibold text-sobre-ambar">{i + 1}</span>
-                    <span className="text-sm font-medium text-texto">{t}</span>
-                    {i === AI_STEPS.length - 1 ? <CheckCircle2 size={18} className="ml-auto text-sucesso" aria-hidden="true" /> : null}
-                  </li>
-                ))}
-              </ol>
             </div>
           </div>
         </section>
 
-        <section id="comecar" aria-labelledby="comecar-titulo" className="scroll-mt-20 brilho-ambar bg-superficie-2 px-5 py-20 text-center text-texto sm:px-8 lg:py-24">
-          <div className="mx-auto max-w-3xl">
-            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-linha bg-superficie text-ambar-claro"><HandHeart size={23} aria-hidden="true" /></span>
-            <p className="mt-7 text-xs font-semibold uppercase tracking-[2.5px] text-ambar-claro">O próximo passo começa junto</p>
-            <h2 id="comecar-titulo" className="mt-4 text-[28px] leading-[1.25] sm:text-[38px]">Sua igreja merece uma organização à altura da sua missão.</h2>
-            <p className="mx-auto mt-5 max-w-xl text-[15px] leading-7 text-texto-2">Crie a conta, cadastre a igreja e convide a equipe. Nada vem preenchido: o que aparece no sistema é o que a sua igreja cadastrou.</p>
-            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/cadastro" className="inline-flex min-h-12 items-center gap-3 rounded-full bg-ambar px-8 text-sm font-semibold text-sobre-ambar transition hover:bg-ambar-claro">Criar conta da igreja<ArrowUpRight size={16} aria-hidden="true" /></Link>
-              {site.contactEmail ? <a href={`mailto:${site.contactEmail}`} className="inline-flex min-h-12 items-center rounded-full border border-borda px-8 text-sm font-semibold text-texto transition hover:border-ambar">Falar com a gente</a> : null}
+        <section id="comecar" aria-labelledby="comecar-titulo" className="scroll-mt-20 brilho-ambar bg-superficie-2 px-5 py-16 sm:px-8 lg:py-20">
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+            <div className="flex items-center gap-5">
+              <span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl border border-linha bg-superficie text-ambar-claro sm:flex"><HandHeart size={26} aria-hidden="true" /></span>
+              <div>
+                <h2 id="comecar-titulo" className="text-[24px] leading-[1.2] sm:text-[30px]">Pronta para transformar a gestão da sua igreja?</h2>
+                <p className="mt-2 max-w-xl text-[15px] leading-7 text-texto-2">Crie a conta, cadastre a igreja e convide a equipe. Nada vem preenchido: o que aparece no sistema é o que a sua igreja cadastrou.</p>
+              </div>
             </div>
+            <Link href="/cadastro" className={`${BOTAO_OURO} shrink-0`}>Testar gratuitamente<ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </section>
       </main>

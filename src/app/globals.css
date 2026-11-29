@@ -16,6 +16,12 @@
   --color-sucesso: #3cc9a8;
   --color-perigo: #f27885;
 
+  /* Faixa clara da landing (marfim): papel = cartão, tinta = texto, ambar-tinta = destaque legível sobre marfim. */
+  --color-papel: #fbf8f1;
+  --color-tinta: #1b2236;
+  --color-tinta-2: #4a5470;
+  --color-ambar-tinta: #8a5200;
+
   --color-palco: #0a0d14;
   --color-palco-txt: #f6f1e6;
   --color-palco-acorde: #ffc96b;
@@ -58,3 +64,58 @@
 @starting-style { .folha-menu[open]::backdrop { opacity: 0; } }
 /* Com a folha aberta, a página de trás não rola. */
 html:has(.folha-menu[open]) { overflow: hidden; }
+
+/* Tour 3D da landing (components/marketing/platform-tour.tsx e platform-stack.tsx).
+   A seção é alta e o painel fica fixo sob o cabeçalho (72px); a rolagem escreve `--p` (0 a 1) na
+   seção, e a pilha herda. Cada camada sai de cena (desliza e some) quando termina o seu trecho,
+   deixando a próxima por cima; a última permanece. Sem JavaScript `--p` vale 0 (pilha fechada).
+   Com "reduzir movimento": sem painel fixo, sem rolagem animada, pilha parada. */
+.tour3d { height: 360dvh; }
+@media (min-width: 768px) { .tour3d { height: 460dvh; } }
+.tour3d__painel { position: sticky; top: 72px; height: calc(100dvh - 72px); overflow: hidden; }
+.tour3d__cena { container-type: size; display: flex; align-items: center; justify-content: center; min-height: 0; }
+@media (min-width: 1024px) { .tour3d__cena { height: min(640px, calc(100dvh - 72px)); } }
+
+.cena3d { perspective: 1400px; perspective-origin: 50% 35%; display: flex; justify-content: center; width: 100%; }
+.pilha3d {
+  --w: min(72cqw, 380px, 52cqh, 70vw);
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 5 / 4;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(60deg - var(--p, 0) * 12deg)) rotateZ(calc(-36deg + var(--p, 0) * 22deg));
+  will-change: transform;
+}
+.camada3d {
+  /* t: 0 (no lugar) a 1 (já saiu). A camada i sai no último quarto do seu trecho; a última não sai. */
+  --t: calc(clamp(0, (var(--p, 0) * 4 - var(--i) - 0.7) / 0.3, 1) * var(--sai, 1));
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  translate:
+    calc(var(--t) * var(--w) * 0.9)
+    calc(var(--t) * var(--w) * -0.12)
+    calc((3 - var(--i)) * var(--w) * 0.075 + var(--t) * var(--w) * 0.2);
+}
+.camada3d:last-child { --sai: 0; }
+.camada3d__face {
+  height: 100%;
+  overflow: hidden;
+  padding: 1.1rem;
+  border: 1px solid var(--color-linha);
+  border-radius: var(--radius-superficie);
+  background: var(--color-superficie-2);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+  opacity: calc(1 - var(--t));
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, filter 0.3s;
+}
+.camada3d[data-ativa="true"] .camada3d__face { transform: translateZ(18px); border-color: var(--color-ambar); }
+/* Camadas de trás ficam mais escuras (e opacas), sem transparência: nada vaza por baixo da ativa. */
+.pilha3d[data-foco="true"] .camada3d:not([data-ativa="true"]) .camada3d__face { filter: brightness(0.7); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tour3d { height: auto; --p: 0.2; }
+  .tour3d__painel { position: static; height: auto; overflow: visible; padding-block: 5rem; }
+  .tour3d__cena { min-height: 24rem; }
+  .pilha3d { will-change: auto; }
+}
