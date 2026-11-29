@@ -37,3 +37,12 @@ export async function getMonthSummary(churchId: string, year: number, month: num
   if (error) throw new Error(`Falha ao calcular o resumo: ${error.message}`);
   return z.array(Summary).parse(data);
 }
+
+/** Contribuições pela chave Pix da igreja que ainda esperam a tesouraria conferir no extrato (só entram no caixa depois). */
+export async function countContributionsAwaitingReview(churchId: string): Promise<number> {
+  const supabase = await createSupabaseServerClient();
+  const { count, error } = await supabase.from("pix_charges").select("id", { count: "exact", head: true })
+    .eq("church_id", churchId).eq("provider", "pix_key").eq("status", "pending");
+  if (error) throw new Error(`Falha ao contar contribuições pendentes: ${error.message}`);
+  return count ?? 0;
+}

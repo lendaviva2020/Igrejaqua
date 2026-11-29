@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions/capabilities";
-import { getMonthSummary, listCategories, listEntries } from "@/modules/finance/queries";
+import { countContributionsAwaitingReview, getMonthSummary, listCategories, listEntries } from "@/modules/finance/queries";
 import { formatCents } from "@/modules/finance/money";
 import { FINANCE_KIND_LABEL, MonthSchema } from "@/modules/finance/schemas";
 import { CategoryForm, EntryForm, VoidEntryForm } from "./finance-client";
@@ -29,13 +29,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const [yearText = "", monthText = ""] = selected.split("-");
   const year = Number(yearText);
   const month = Number(monthText);
-  const [categories, entries, summary] = await Promise.all([listCategories(ctx.churchId), listEntries(ctx.churchId, year, month), getMonthSummary(ctx.churchId, year, month)]);
+  const [categories, entries, summary, awaitingReview] = await Promise.all([listCategories(ctx.churchId), listEntries(ctx.churchId, year, month), getMonthSummary(ctx.churchId, year, month), countContributionsAwaitingReview(ctx.churchId)]);
   const totalIn = summary.filter((s) => s.kind === "entrada").reduce((n, s) => n + s.total_cents, 0);
   const totalOut = summary.filter((s) => s.kind === "saida").reduce((n, s) => n + s.total_cents, 0);
   const today = now.toISOString().slice(0, 10);
   return (
     <>
-      <PageHeader title="Financeiro" description="Livro-caixa da igreja: entradas e saídas por categoria. Não registra quem contribuiu." />
+      <PageHeader title="Financeiro" description="Livro-caixa da igreja: entradas e saídas por categoria. Contribuições confirmadas entram sozinhas, sem registrar quem contribuiu." />
+      {awaitingReview > 0 ? (
+        <p role="status" className="mb-6 rounded-superficie border border-ambar/60 bg-superficie p-4 text-sm">
+          <strong>{awaitingReview === 1 ? "1 contribuição pela chave Pix aguarda" : `${awaitingReview} contribuições pela chave Pix aguardam`} conferência.</strong>{" "}
+          Elas entram no caixa assim que a tesouraria confirmar o recebimento no extrato.{" "}
+          <Link href="/contribuir" className="font-semibold text-ambar-claro underline underline-offset-2">Conferir agora</Link>
+        </p>
+      ) : null}
       <nav aria-label="Mês" className="mb-6 flex items-center justify-between gap-3">
         <Link href={`/financeiro?m=${shiftMonth(year, month, -1)}`} className="inline-flex min-h-11 items-center rounded-full border border-linha px-4 text-sm font-semibold hover:bg-superficie-2">Mês anterior</Link>
         <p className="text-lg font-semibold capitalize">{monthFmt.format(new Date(Date.UTC(year, month - 1, 1)))}</p>

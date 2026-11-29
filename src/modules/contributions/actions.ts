@@ -107,6 +107,7 @@ export async function refreshChargeAction(input: unknown): Promise<Result<{ refr
   }
   revalidatePath(`/contribuir/${parsed.data.chargeId}`);
   revalidatePath("/contribuir");
+  revalidatePath("/financeiro");
   return ok({ refreshed: true });
 }
 
@@ -124,6 +125,7 @@ export async function reviewPixKeyChargeAction(input: unknown): Promise<Result<{
   if (error) return fromPostgrestError(error);
   revalidatePath(`/contribuir/${parsed.data.chargeId}`);
   revalidatePath("/contribuir");
+  revalidatePath("/financeiro");
   return ok({ status: data === "approved" ? "approved" : "cancelled" });
 }
 
@@ -156,5 +158,6 @@ export async function refundChargeAction(input: unknown): Promise<Result<{ refun
   await syncChargeFromProvider(row.provider_payment_id).catch(() => undefined);
   revalidatePath(`/contribuir/${parsed.data.chargeId}`);
   revalidatePath("/contribuir");
+  revalidatePath("/financeiro");
   return ok({ refunded: true });
 }

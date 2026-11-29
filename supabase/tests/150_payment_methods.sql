@@ -109,4 +109,35 @@ set role authenticated;
 select tests.eq('outra igreja não vê a conexão', (select count(*) from public.church_mercadopago_status(:'church_p')), 0);
 reset role;
 
+-- ===== contribuição aprovada entra no livro-caixa =====
+select tests.eq('confirmação manual gera lançamento de entrada', (select count(*) from public.finance_entries e join public.finance_categories c on c.church_id = e.church_id and c.id = e.category_id
+  where e.source_charge_id = :'charge_k' and e.kind = 'entrada' and e.amount_cents = 5000 and c.name = 'Ofertas' and e.reference = 'Pix IQ123ABC' and e.voided_at is null
+    and e.created_by_membership_id = (select id from public.church_memberships where church_id = :'church_p' and user_id = '00000000-0000-0000-0000-0000000000aa')), 1);
+select tests.eq('lançamento não identifica o contribuinte', (select count(*) from public.finance_entries where source_charge_id = :'charge_k' and description not ilike '%Membro%'), 1);
+
+-- Mercado Pago aprova (servidor): lançamento sem autor humano; reaprovar não duplica.
+update public.pix_charges set provider_payment_id = '998877', status = 'approved', paid_at = now() where id = :'charge_mp';
+update public.pix_charges set status = 'approved' where id = :'charge_mp';
+select tests.eq('aprovação automática gera um único lançamento', (select count(*) from public.finance_entries e join public.finance_categories c on c.church_id = e.church_id and c.id = e.category_id
+  where e.source_charge_id = :'charge_mp' and c.name = 'Dízimos' and e.created_by_membership_id is null and e.reference = 'Mercado Pago 998877'), 1);
+select tests.eq('resumo do mês soma as contribuições', (select sum(s.total_cents)::bigint from public.finance_month_summary(:'church_p', extract(year from current_date)::int, extract(month from current_date)::int) s where s.kind = 'entrada'), 12000);
+
+-- Reembolso estorna o lançamento.
+update public.pix_charges set status = 'refunded' where id = :'charge_mp';
+select tests.eq('reembolso estorna o lançamento', (select count(*) from public.finance_entries where source_charge_id = :'charge_mp' and voided_at is not null and voided_by_membership_id is null), 1);
+
+-- Categoria já existente com o mesmo nome é reaproveitada.
+insert into public.pix_charges (church_id, membership_id, purpose, amount_cents, provider, status, paid_at)
+  values (:'church_p', (select id from public.church_memberships where church_id = :'church_p' and user_id = '00000000-0000-0000-0000-0000000000ab'), 'oferta', 300, 'pix_key', 'approved', now());
+select tests.eq('uma só categoria Ofertas', (select count(*) from public.finance_categories where church_id = :'church_p' and lower(name) = 'ofertas'), 1);
+
+-- O cliente não forja lançamento "de contribuição" nem lançamento sem autor.
+select tests.login('00000000-0000-0000-0000-0000000000aa','pastor@pay.test');
+set role authenticated;
+select tests.denied('admin não informa a cobrança de origem', format($q$insert into public.finance_entries (church_id, kind, category_id, occurred_on, amount_cents, description, created_by_membership_id, source_charge_id)
+  select %L, 'entrada', c.id, current_date, 100, 'x', private.current_membership_id(%L), %L from public.finance_categories c where c.church_id = %L limit 1$q$, :'church_p', :'church_p', :'charge_k', :'church_p'));
+select tests.denied('admin não lança sem autor', format($q$insert into public.finance_entries (church_id, kind, category_id, occurred_on, amount_cents, description)
+  select %L, 'entrada', c.id, current_date, 100, 'x' from public.finance_categories c where c.church_id = %L limit 1$q$, :'church_p', :'church_p'));
+reset role;
+
 \echo 'OK 150_payment_methods'
