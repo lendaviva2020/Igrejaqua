@@ -60,9 +60,9 @@ export async function runAssist<T>(req: AssistRequest<T>, deps: AssistDeps = {})
     result = await client.complete(req.messages, req.options);
   } catch (cause) {
     const reason = cause instanceof AiUnavailableError ? cause.reason : "network";
-    console.error("ai_assist_unavailable", req.kind, reason);
+    console.error("ai_assist_unavailable", req.kind, reason, cause instanceof AiUnavailableError ? cause.message : "");
     await finish("error", null, 0, 0, { error: reason });
-    return fail("AI_UNAVAILABLE", "O serviço de IA não respondeu agora. Tente de novo em instantes.");
+    return fail("AI_UNAVAILABLE", unavailableMessage(reason));
   }
   const parsed = parseAiJson(result.text, req.schema);
   if (!parsed.ok) {
@@ -72,4 +72,14 @@ export async function runAssist<T>(req: AssistRequest<T>, deps: AssistDeps = {})
   }
   await finish("generated", result.model, result.promptTokens, result.completionTokens, null);
   return ok(parsed.data);
+}
+
+/** Mensagem que diz o que fazer, em vez de "tente de novo" quando tentar de novo não resolve. */
+export function unavailableMessage(reason: string): string {
+  switch (reason) {
+    case "billing": return "A IA está pausada: a conta do provedor (Vercel AI Gateway) precisa de um cartão cadastrado ou de crédito. A administração resolve isso no painel da Vercel.";
+    case "auth": return "O provedor de IA recusou a credencial do servidor. A administração precisa revisar a configuração da IA.";
+    case "circuit_open": return "A IA teve várias falhas seguidas e está em pausa por alguns minutos. Tente de novo daqui a pouco.";
+    default: return "O serviço de IA não respondeu agora. Tente de novo em instantes.";
+  }
 }

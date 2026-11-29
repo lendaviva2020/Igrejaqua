@@ -27,7 +27,7 @@ export interface AiClient {
 
 /** Falha do provedor. A mensagem é segura para logs (sem chave, sem corpo da resposta). */
 export class AiUnavailableError extends Error {
-  constructor(readonly reason: "circuit_open" | "timeout" | "network" | "http" | "format" | "truncated" | "auth", message: string) {
+  constructor(readonly reason: "circuit_open" | "timeout" | "network" | "http" | "format" | "truncated" | "auth" | "billing", message: string) {
     super(message);
     this.name = "AiUnavailableError";
   }
@@ -90,7 +90,12 @@ export function createDeepSeekClient(config: AiConfig, deps: DeepSeekDeps = {}):
     } finally {
       clearTimeout(timer);
     }
-    if (response.status === 401 || response.status === 403) throw new AiUnavailableError("auth", "Credencial do provedor recusada");
+    if (response.status === 401 || response.status === 402 || response.status === 403) {
+      const type = await providerErrorType(response);
+      // Conta do provedor sem cartão/crédito ou orçamento esgotado: não é falha de credencial nem instabilidade.
+      if (response.status === 402 || (type !== null && BILLING_ERROR_TYPES.has(type))) throw new AiUnavailableError("billing", `Provedor recusou por cobrança (${type ?? "HTTP 402"})`);
+      throw new AiUnavailableError("auth", `Credencial do provedor recusada (${type ?? `HTTP ${response.status}`})`);
+    }
     if (!response.ok) throw new AiUnavailableError("http", `Provedor respondeu HTTP ${response.status}`);
     let json: unknown;
     try {
@@ -141,3 +146,17 @@ export function createDeepSeekClient(config: AiConfig, deps: DeepSeekDeps = {}):
 }
 
 const sharedBreaker: CircuitBreaker = createCircuitBreaker();
+
+/** Tipos de erro do provedor (Vercel AI Gateway / compatíveis com OpenAI) que indicam cobrança, não credencial. */
+const BILLING_ERROR_TYPES: ReadonlySet<string> = new Set(["customer_verification_required", "insufficient_funds", "insufficient_quota", "budget_exceeded", "payment_required"]);
+
+/** Lê só o `error.type` do corpo de erro (nunca a mensagem inteira, que pode trazer dados do provedor). */
+async function providerErrorType(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    const parsed = z.object({ error: z.object({ type: z.string().regex(/^[a-z_]{1,60}$/) }) }).safeParse(body);
+    return parsed.success ? parsed.data.error.type : null;
+  } catch {
+    return null;
+  }
+}

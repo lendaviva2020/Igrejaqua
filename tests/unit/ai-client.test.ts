@@ -127,3 +127,19 @@ describe("parseAiConfig — Vercel AI Gateway", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
+
+describe("erros de autenticação e cobrança do provedor", () => {
+  it("cartão ausente no AI Gateway vira 'billing' (não é credencial nem instabilidade)", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => json({ error: { message: "AI Gateway requires a valid credit card on file", type: "customer_verification_required" } }, 403));
+    await expect(createDeepSeekClient(config, deps(fetchImpl)).complete(messages)).rejects.toMatchObject({ reason: "billing" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+  it("HTTP 402 é cobrança", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response("sem corpo", { status: 402 }));
+    await expect(createDeepSeekClient(config, deps(fetchImpl)).complete(messages)).rejects.toMatchObject({ reason: "billing" });
+  });
+  it("credencial inválida continua 'auth' e registra só o tipo do erro", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => json({ error: { message: "Authentication failed", type: "authentication_error" } }, 401));
+    await expect(createDeepSeekClient(config, deps(fetchImpl)).complete(messages)).rejects.toMatchObject({ reason: "auth", message: "Credencial do provedor recusada (authentication_error)" });
+  });
+});
