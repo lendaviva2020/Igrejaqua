@@ -6,7 +6,7 @@ import { resolveChurchContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions/capabilities";
 import { fail, fromPostgrestError, ok, zodFieldErrors, type Result } from "@/lib/result";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { CreateContentSchema, SetContentStatusSchema, isValidSchedule } from "./schemas";
+import { CreateContentSchema, RespondContentSchema, SetContentStatusSchema, isValidSchedule } from "./schemas";
 
 export async function createContentAction(input: unknown): Promise<Result<{ id: string }>> {
   const parsed = CreateContentSchema.safeParse(input);
@@ -31,12 +31,14 @@ export async function createContentAction(input: unknown): Promise<Result<{ id: 
       status: parsed.data.publish ? "published" : publishAt !== null ? "scheduled" : "draft",
       publish_at: publishAt === null ? null : publishAt.toISOString(),
       author_membership_id: ctx.membershipId,
+      asks_response: parsed.data.kind === "announcement" && parsed.data.asksResponse === true,
     })
     .select("id")
     .single();
   if (error) return fromPostgrestError(error);
   revalidatePath("/comunicados");
   revalidatePath("/notificacoes");
+  revalidatePath("/dashboard");
   return ok({ id: z.string().uuid().parse((data as { id: unknown }).id) });
 }
 
@@ -57,4 +59,26 @@ export async function setContentStatusAction(input: unknown): Promise<Result<{ s
   revalidatePath("/comunicados");
   revalidatePath("/notificacoes");
   return ok({ status: parsed.data.status });
+}
+
+/**
+ * "Eu vou" / "Não vou" num comunicado que pede confirmação. A RLS garante: só a própria resposta, só comunicado
+ * publicado que a pessoa lê e que pede confirmação.
+ */
+export async function respondToContentAction(input: unknown): Promise<Result<{ response: "going" | "not_going" | null }>> {
+  const parsed = RespondContentSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Dados inválidos.");
+  const ctx = await resolveChurchContext();
+  const supabase = await createSupabaseServerClient();
+  const { contentId, response } = parsed.data;
+  const { error } = response === null
+    ? await supabase.from("content_responses").delete().eq("church_id", ctx.churchId).eq("content_id", contentId).eq("membership_id", ctx.membershipId)
+    : await supabase.from("content_responses").upsert(
+        { church_id: ctx.churchId, content_id: contentId, membership_id: ctx.membershipId, response },
+        { onConflict: "church_id,content_id,membership_id" },
+      );
+  if (error) return fromPostgrestError(error);
+  revalidatePath("/comunicados");
+  revalidatePath("/dashboard");
+  return ok({ response });
 }

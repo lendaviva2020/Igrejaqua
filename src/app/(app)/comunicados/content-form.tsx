@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { zonedLocalToUtc } from "@/lib/datetime/zoned";
 import { createContentAction } from "@/modules/content/actions";
 import { CONTENT_KINDS, CONTENT_KIND_LABEL, CreateContentSchema } from "@/modules/content/schemas";
+import { AiDraftPanel } from "./ai-draft-panel";
 
 export interface AudienceOption { readonly value: string; readonly label: string }
 
-export function ContentForm({ audiences, timezone }: { audiences: readonly AudienceOption[]; timezone: string }) {
+export function ContentForm({ audiences, timezone, aiReady }: { audiences: readonly AudienceOption[]; timezone: string; aiReady: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +21,7 @@ export function ContentForm({ audiences, timezone }: { audiences: readonly Audie
   const [scripture, setScripture] = useState("");
   const [audience, setAudience] = useState(audiences[0]?.value ?? "church");
   const [when, setWhen] = useState("");
+  const [asksResponse, setAsksResponse] = useState(true);
 
   const submit = (mode: "now" | "draft" | "schedule") => {
     let publishAt: string | undefined;
@@ -30,6 +32,7 @@ export function ContentForm({ audiences, timezone }: { audiences: readonly Audie
     }
     const parsed = CreateContentSchema.safeParse({
       kind, title, body, publish: mode === "now",
+      ...(kind === "announcement" ? { asksResponse } : {}),
       ...(publishAt === undefined ? {} : { publishAt }),
       ...(kind === "devotional" && scripture.trim() ? { scriptureRef: scripture } : {}),
       ...(audience !== "church" ? { ministryId: audience } : {}),
@@ -56,11 +59,21 @@ export function ContentForm({ audiences, timezone }: { audiences: readonly Audie
           </select>
         </label>
       </div>
+      {aiReady ? (
+        <AiDraftPanel kind={kind} audienceLabel={audiences.find((a) => a.value === audience)?.label ?? "Toda a igreja"} scriptureHint={scripture}
+          onDraft={(d) => { setTitle(d.title); setBody(d.body); if (d.scriptureRef !== null) setScripture(d.scriptureRef); }} />
+      ) : null}
       <FormField label="Título" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
       {kind === "devotional" ? <FormField label="Referência bíblica (opcional)" value={scripture} onChange={(e) => setScripture(e.target.value)} maxLength={120} /> : null}
       <label className="flex flex-col gap-1.5 text-sm font-medium">Conteúdo
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} maxLength={20000} className="rounded-controle border border-borda bg-fundo p-3 text-base font-normal" />
       </label>
+      {kind === "announcement" ? (
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <input type="checkbox" checked={asksResponse} onChange={(e) => setAsksResponse(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-ambar" />
+          <span><span className="font-medium">Pedir confirmação de presença</span><span className="block text-texto-2">Cada pessoa responde &quot;Eu vou&quot; ou &quot;Não vou&quot;, e todos veem quantas vão.</span></span>
+        </label>
+      ) : null}
       <FormField label={`Agendar para (horário de ${timezone})`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
       {error ? <p role="alert" className="text-sm text-perigo">{error}</p> : null}
       <div className="flex flex-wrap gap-3">

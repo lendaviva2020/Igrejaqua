@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
+import { ExplainPassage } from "@/components/bible/explain-passage";
+import { resolveChurchContext } from "@/lib/auth/context";
+import { getAiState } from "@/modules/settings/queries";
 import { findBookBySlug } from "@/lib/bible/books";
 import { BIBLE_TRANSLATIONS, BIBLE_TRANSLATION_IDS, BibleUnavailableError, fetchChapter, parseTranslation, type BibleChapter } from "@/lib/bible/client";
 
@@ -30,6 +33,8 @@ export default async function BibleChapterPage({ params, searchParams }: { param
   const translation = parseTranslation(t);
   const highlight = parseHighlight(v);
 
+  const ctx = await resolveChurchContext();
+  const ai = await getAiState(ctx.churchId);
   let data: BibleChapter | null = null;
   try {
     data = await fetchChapter(translation, book, chapterNumber);
@@ -55,6 +60,12 @@ export default async function BibleChapterPage({ params, searchParams }: { param
           <Link href={href(chapterNumber)} className="mt-3 inline-flex min-h-11 items-center rounded-full bg-ambar px-5 font-semibold text-fundo">Tentar de novo</Link>
         </div>
       ) : (
+        <>
+        {ai.enabled && ai.configured ? (
+          <ExplainPassage book={book.slug} chapter={chapterNumber} translation={translation}
+            verseStart={highlight?.[0] ?? null} verseEnd={highlight?.[1] ?? null}
+            label={highlight === null ? "o capítulo" : highlight[0] === highlight[1] ? `o versículo ${highlight[0]}` : `os versículos ${highlight[0]}-${highlight[1]}`} />
+        ) : null}
         <article className="max-w-prose text-lg leading-relaxed">
           {data.verses.map((verse) => {
             const marked = highlight !== null && verse.number >= highlight[0] && verse.number <= highlight[1];
@@ -65,6 +76,7 @@ export default async function BibleChapterPage({ params, searchParams }: { param
             );
           })}
         </article>
+        </>
       )}
       <div className="mt-8 flex items-center justify-between gap-3">
         {chapterNumber > 1 ? <Link href={href(chapterNumber - 1)} className="inline-flex min-h-12 items-center rounded-full border border-linha px-5 font-semibold hover:bg-superficie-2">Capítulo {chapterNumber - 1}</Link> : <span />}

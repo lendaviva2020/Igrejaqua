@@ -12,6 +12,8 @@ export const CreateContentSchema = z
     /** Ausente = toda a igreja (só administração). Presente = ministério. */
     ministryId: z.string().uuid().optional(),
     publish: z.boolean(),
+    /** Pede aos membros que confirmem se vão ("Eu vou" / "Não vou"). */
+    asksResponse: z.boolean().optional(),
     /** Instante UTC (ISO) da publicação agendada; incompatível com `publish: true`. */
     publishAt: z.string().datetime({ offset: true, message: "Data de publicação inválida" }).optional(),
   })
@@ -26,3 +28,8 @@ export function isValidSchedule(publishAt: Date, now: Date): boolean {
 }
 
 export const SetContentStatusSchema = z.object({ id: z.string().uuid(), status: z.enum(["published", "archived", "draft"]) }).strict();
+
+export const CONTENT_RESPONSES = ["going", "not_going"] as const;
+export type ContentResponse = (typeof CONTENT_RESPONSES)[number];
+/** `response: null` desfaz a resposta. */
+export const RespondContentSchema = z.object({ contentId: z.string().uuid(), response: z.enum(CONTENT_RESPONSES).nullable() }).strict();

@@ -1,6 +1,6 @@
 # IGREJAQUA — Motor de IA (domínio separado)
 
-Status: **escala inteligente implementada** (demais capacidades NOT_IMPLEMENTED). Sem integração falsa: sem `DEEPSEEK_API_KEY` + `DEEPSEEK_MODEL` nenhuma sugestão é gerada.
+Status: **escala, repertório automático e assistentes (comunicado/devocional, explicação bíblica, sugestões pastorais) implementados.** Provedor: DeepSeek direto (`DEEPSEEK_API_KEY` + `DEEPSEEK_MODEL`) ou **Vercel AI Gateway** (padrão em produção, autenticado pelo token OIDC do deploy; modelo `AI_GATEWAY_MODEL`, padrão `deepseek/deepseek-v4-flash`). `AI_DISABLED=1` desliga tudo.
 
 ## 1. Princípios
 1. A IA é **consultiva**. Nunca decide segurança, elegibilidade ou publicação.
@@ -82,3 +82,17 @@ Usar a API oficial (documentação em api-docs.deepseek.com), compatível com SD
 
 ## Classificação
 Arquitetura: PENDING_REVIEW · Implementação: parcial (escala; repertório automático) · Parecer LGPD de transferência: BLOCKED (para ativar IA em produção; a tela de ativação exibe o aviso e registra o consentimento).
+
+## 10. Assistentes (2026-11-29)
+Todos seguem `runAssist` (`src/lib/ai/assist.ts`): limite de 20/h por pessoa → `ai_begin_assist_run` (membro ativo, IA ligada e consentida, permissão por tipo, teto de 300 execuções/dia por igreja) → geração → validação Zod estrita → `ai_finish_run` (só hash da entrada, modelo e tokens; **nenhum texto gravado**). O resultado sempre volta como rascunho para revisão humana.
+
+| Assistente | Quem usa | O que sai do servidor | Validação determinística |
+|---|---|---|---|
+| Rascunho de comunicado/devocional (`content-draft-v1`) | administração e `manage_content` | anotações da liderança com e-mail, telefone e CPF removidos | HTML/controle removidos; referência bíblica só se `parseReference` reconhecer; preenche o formulário, nunca publica |
+| Explicar passagem (`bible-explain-v1`) | qualquer membro | texto bíblico buscado no servidor (público), até 60 versículos | formato estrito (2–5 ensinos); aviso "confira com a Bíblia e a liderança" |
+| Sugestões pastorais (`pastoral-insights-v1`) | administração | apenas números agregados do engajamento (30 dias) | frases que citem número ausente dos dados são descartadas |
+
+**Oração nunca vai à IA** (§6): o texto dos pedidos é sensível; o painel mostra só contagens.
+
+## 11. Provedor via Vercel AI Gateway
+`parseAiConfig` escolhe: DeepSeek direto → `AI_GATEWAY_API_KEY` → token OIDC (`VERCEL=1`, lido a cada chamada com `@vercel/oidc`). Endpoint compatível com OpenAI (`https://ai-gateway.vercel.sh/v1/chat/completions`), então o cliente, o disjuntor e os retries são os mesmos. Custo e uso aparecem em Vercel → AI Gateway → Logs.

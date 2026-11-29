@@ -7,7 +7,13 @@ import { DateBadge } from "@/components/shared/date-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { ScriptureLink } from "@/components/bible/scripture-link";
-import { getLatestDevotionalReading } from "@/modules/content/queries";
+import { getLatestDevotionalReading, getResponseCounts, listRecentPublished } from "@/modules/content/queries";
+import { getEngagementOverview, type EngagementOverview } from "@/modules/engagement/queries";
+import { listPrayerRequests } from "@/modules/prayer/queries";
+import { AnnouncementsHighlight, PrayersHighlight } from "./community-highlights";
+import { EngagementOverviewCard } from "./engagement-overview";
+import { PastoralInsightsPanel } from "./pastoral-insights";
+import { getAiState } from "@/modules/settings/queries";
 import { getChurchTimezone, listMyUpcomingLineup, listUpcomingEvents } from "@/modules/events/queries";
 import { EVENT_KIND_LABEL } from "@/modules/events/schemas";
 
@@ -16,7 +22,15 @@ export const metadata: Metadata = { title: "Painel" };
 const STATUS_LABEL: Record<string, string> = { published: "Aguardando confirmação", confirmed: "Confirmado" };
 export default async function DashboardPage() {
   const ctx = await resolveChurchContext();
-  const [events, mine, tz, reading] = await Promise.all([listUpcomingEvents(ctx.churchId), listMyUpcomingLineup(ctx.churchId, ctx.membershipId), getChurchTimezone(ctx.churchId), getLatestDevotionalReading(ctx.churchId)]);
+  const isAdmin = ctx.role === "admin";
+  const [events, mine, tz, reading, recent, prayers, overview] = await Promise.all([
+    listUpcomingEvents(ctx.churchId), listMyUpcomingLineup(ctx.churchId, ctx.membershipId), getChurchTimezone(ctx.churchId), getLatestDevotionalReading(ctx.churchId),
+    listRecentPublished(ctx.churchId, 3), listPrayerRequests(ctx.churchId, ctx.membershipId),
+    isAdmin ? getEngagementOverview(ctx.churchId) : Promise.resolve<EngagementOverview | null>(null),
+  ]);
+  const [counts, ai] = await Promise.all([getResponseCounts(ctx.churchId, recent.filter((c) => c.asks_response).map((c) => c.id)), isAdmin ? getAiState(ctx.churchId) : Promise.resolve(null)]);
+  const openPrayers = prayers.filter((p) => p.status === "open").slice(0, 3);
+  const day = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: tz });
   const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: tz });
   const full = new Intl.DateTimeFormat("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: tz });
   const next = events[0];
@@ -30,6 +44,13 @@ export default async function DashboardPage() {
         <h1 className="text-3xl font-bold">Bem-vindo(a)!</h1>
         <p className="mt-1 text-texto-2">Que bom ter você em {ctx.churchName}.</p>
       </section>
+
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-6">
+        <AnnouncementsHighlight items={recent} counts={counts} dateFormat={day} />
+        <PrayersHighlight items={openPrayers} dateFormat={day} />
+      </div>
+
+      {overview !== null ? <EngagementOverviewCard data={overview} insights={ai !== null && ai.enabled && ai.configured ? <PastoralInsightsPanel /> : null} /> : null}
 
       {reading === null ? null : (
         <section aria-labelledby="leitura" className="rounded-superficie border border-linha bg-superficie p-4">

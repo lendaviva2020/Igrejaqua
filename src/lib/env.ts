@@ -10,6 +10,10 @@ const serverSchema = z.object({
   DEEPSEEK_API_KEY: z.string().min(10).optional(),
   DEEPSEEK_BASE_URL: z.string().url().default("https://api.deepseek.com"),
   DEEPSEEK_MODEL: z.string().min(1).optional(),
+  /** Vercel AI Gateway: chave só fora da Vercel; no deploy a autenticação é o token OIDC (ver lib/ai/config). */
+  AI_GATEWAY_API_KEY: z.string().min(10).optional(),
+  AI_GATEWAY_MODEL: z.string().regex(/^[a-z0-9-]+\/[A-Za-z0-9._:-]+$/).optional(),
+  AI_DISABLED: z.enum(["0", "1"]).optional(),
   CRON_SECRET: z.string().min(16).optional(),
   /**
    * Mercado Pago: aplicativo do IGREJAQUA para cada igreja conectar a PRÓPRIA conta (OAuth). Opcionais —

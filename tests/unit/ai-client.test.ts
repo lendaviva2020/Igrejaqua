@@ -96,3 +96,34 @@ describe("createCircuitBreaker", () => {
     expect(b.canRequest()).toBe(true);
   });
 });
+
+describe("parseAiConfig — Vercel AI Gateway", () => {
+  it("prefere a DeepSeek direta quando configurada", () => {
+    expect(parseAiConfig({ DEEPSEEK_API_KEY: "abcdefghij", DEEPSEEK_MODEL: "m", VERCEL: "1" })?.baseUrl).toBe("https://api.deepseek.com");
+  });
+  it("usa a chave do Gateway fora da Vercel, com o modelo padrão", () => {
+    const cfg = parseAiConfig({ AI_GATEWAY_API_KEY: "gw-chave-123456" });
+    expect(cfg?.baseUrl).toBe("https://ai-gateway.vercel.sh/v1");
+    expect(cfg?.model).toBe("deepseek/deepseek-v4-flash");
+    expect(cfg?.apiKey).toBe("gw-chave-123456");
+  });
+  it("no deploy da Vercel usa o token OIDC lido a cada chamada", async () => {
+    let n = 0;
+    const cfg = parseAiConfig({ VERCEL: "1", AI_GATEWAY_MODEL: "google/gemini-3-flash" }, () => `oidc-${++n}`);
+    expect(cfg?.model).toBe("google/gemini-3-flash");
+    const fetchImpl = vi.fn<typeof fetch>(async () => json(okBody()));
+    await createDeepSeekClient(cfg!, deps(fetchImpl)).complete(messages);
+    await createDeepSeekClient(cfg!, deps(fetchImpl)).complete(messages);
+    expect((fetchImpl.mock.calls[1]![1]?.headers as Record<string, string>)["authorization"]).toBe("Bearer oidc-2");
+  });
+  it("recusa modelo mal formado e respeita AI_DISABLED", () => {
+    expect(parseAiConfig({ VERCEL: "1", AI_GATEWAY_MODEL: "sem-barra" })).toBeNull();
+    expect(parseAiConfig({ VERCEL: "1", AI_DISABLED: "1" })).toBeNull();
+  });
+  it("token indisponível vira erro de autenticação, sem chamar o provedor", async () => {
+    const cfg = parseAiConfig({ VERCEL: "1" }, () => { throw new Error("sem cabeçalho"); });
+    const fetchImpl = vi.fn<typeof fetch>(async () => json(okBody()));
+    await expect(createDeepSeekClient(cfg!, deps(fetchImpl)).complete(messages)).rejects.toMatchObject({ reason: "auth" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

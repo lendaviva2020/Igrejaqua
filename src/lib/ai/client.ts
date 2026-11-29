@@ -15,8 +15,14 @@ export interface ChatResult {
   readonly completionTokens: number;
 }
 
+/** Ajustes por chamada; os padrões servem às tarefas estruturadas (escala, repertório). */
+export interface CompletionOptions {
+  readonly maxTokens?: number;
+  readonly temperature?: number;
+}
+
 export interface AiClient {
-  complete(messages: readonly ChatMessage[]): Promise<ChatResult>;
+  complete(messages: readonly ChatMessage[], options?: CompletionOptions): Promise<ChatResult>;
 }
 
 /** Falha do provedor. A mensagem é segura para logs (sem chave, sem corpo da resposta). */
@@ -53,19 +59,25 @@ export function createDeepSeekClient(config: AiConfig, deps: DeepSeekDeps = {}):
   const breaker = deps.breaker ?? sharedBreaker;
   const random = deps.random ?? Math.random;
 
-  async function attempt(messages: readonly ChatMessage[]): Promise<ChatResult> {
+  async function attempt(messages: readonly ChatMessage[], options: CompletionOptions): Promise<ChatResult> {
+    let apiKey: string;
+    try {
+      apiKey = typeof config.apiKey === "function" ? config.apiKey() : config.apiKey;
+    } catch {
+      throw new AiUnavailableError("auth", "Credencial do provedor indisponível neste ambiente");
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_LIMITS.timeoutMs);
     let response: Response;
     try {
       response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
           model: config.model,
           messages,
-          temperature: 0.2,
-          max_tokens: AI_LIMITS.maxOutputTokens,
+          temperature: Math.min(Math.max(options.temperature ?? 0.2, 0), 1),
+          max_tokens: Math.min(Math.max(Math.trunc(options.maxTokens ?? AI_LIMITS.maxOutputTokens), 64), 4_000),
           response_format: { type: "json_object" },
           stream: false,
         }),
@@ -105,12 +117,12 @@ export function createDeepSeekClient(config: AiConfig, deps: DeepSeekDeps = {}):
   }
 
   return {
-    async complete(messages: readonly ChatMessage[]): Promise<ChatResult> {
+    async complete(messages: readonly ChatMessage[], options: CompletionOptions = {}): Promise<ChatResult> {
       if (!breaker.canRequest()) throw new AiUnavailableError("circuit_open", "Provedor temporariamente indisponível");
       let lastError: AiUnavailableError | null = null;
       for (let n = 0; n <= AI_LIMITS.maxRetries; n += 1) {
         try {
-          const result = await attempt(messages);
+          const result = await attempt(messages, options);
           breaker.onSuccess();
           return result;
         } catch (cause) {
