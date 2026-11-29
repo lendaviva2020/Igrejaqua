@@ -88,6 +88,13 @@ Direção visual: PENDING_REVIEW · Implementação: NOT_IMPLEMENTED
 ## Landing
 A landing pública (`/`) usa o mesmo tema "Noite & Âmbar" do restante do produto (tokens `fundo`, `superficie`, `texto`, `ambar`, `palco`), com Merriweather nos títulos e seções alternando `fundo` e `superficie`. As ilustrações da interface na landing não exibem nomes, números, datas nem letras de música (sem dados fictícios; letras são protegidas por direitos autorais).
 
+### Landing oficial (referência: imagem aprovada pelo responsável)
+Estrutura: abertura (título com "servir." em âmbar, notebook + celular), faixa de 5 recursos, **tour 3D com rolagem** (`#plataforma`), faixa clara "Tudo em um só lugar" (marfim: tokens `papel`, `tinta`, `tinta-2`, `ambar-tinta`), planos, perguntas frequentes e chamada final. Emblema e favicon são os existentes (`public/brand`, `public/favicon.ico`).
+- Fora da referência de propósito: depoimentos (nomes, fotos e estrelas inventados), números de exemplo (membros, % de presença), letra de música no Modo Palco e foto de fachada. Ilustrações são abstratas. A seção de depoimentos só volta com depoimentos reais autorizados por escrito.
+- Planos (Essencial R$ 49, Pro R$ 89, Corporativo R$ 149 por mês) vêm da referência. **Ainda não há cobrança no sistema**: todos os botões levam ao cadastro gratuito. Itens do plano só entram se existirem no produto ("Múltiplas congregações" ficou de fora até existir).
+- Tour (`components/marketing/platform-tour.tsx`): seção alta com painel fixo sob o cabeçalho de 72px; a rolagem escreve `--p` (0 a 1) e cada camada da pilha 3D sai de cena no fim do seu trecho, deixando a próxima por cima. Botões levam a cada camada. CSS 3D puro (sem biblioteca nem vídeo); `--p` por `requestAnimationFrame`; ouvintes só com a seção perto da tela. Matemática em `src/lib/marketing/tour-progress.ts` (testes unitários). Pilha decorativa (`aria-hidden`) com legenda; com `prefers-reduced-motion` vira página comum.
+- Só entram afirmações que existem no código (ver `docs/seo/SEO_AUDIT.md`, item 18).
+
 ## Biblioteca aberta (Repertório → Biblioteca aberta)
 Hinos e cânticos do WorshipCommonsContent (github.com/ChurchApps/WorshipCommonsContent) com licença que permite o uso pela igreja: domínio público, WorshipCommons License, CC BY e CC BY-SA. Ficam de fora licenças personalizadas (ex.: larry-holder) e não comerciais, e músicas sem tom e sem acordes. Catálogo gerado por `tools/library/build-worshipcommons.ts` em `src/modules/repertoire/library/worshipcommons.json` (só no servidor). Ao adicionar, a música recebe crédito e licença (`songs.copyright_notice`) e o link da fonte (`reference_url`). Para atualizar o catálogo: clonar o repositório e rodar o gerador com o commit de origem.
 
