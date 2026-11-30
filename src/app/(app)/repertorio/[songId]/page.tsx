@@ -10,6 +10,9 @@ import { parseChordPro, transposeSong } from "@/lib/chords/chordpro";
 import { semitonesBetween, transposeKey } from "@/lib/music-theory";
 import { getDefaultVersionBySong } from "@/modules/repertoire/queries";
 import { KEY_PATTERN } from "@/modules/repertoire/schemas";
+import { can } from "@/lib/permissions/capabilities";
+import { getAiState } from "@/modules/settings/queries";
+import { ChordAiRefresh } from "./chord-ai-refresh";
 
 export const metadata: Metadata = { title: "Música" };
 
@@ -31,7 +34,7 @@ export default async function SongPage({ params, searchParams }: { params: Promi
   if (!z.string().uuid().safeParse(songId).success) notFound();
   const { tom } = await searchParams;
   const ctx = await resolveChurchContext();
-  const version = await getDefaultVersionBySong(ctx.churchId, songId);
+  const [version, ai] = await Promise.all([getDefaultVersionBySong(ctx.churchId, songId), getAiState(ctx.churchId)]);
   if (version === null) notFound();
 
   const target = tom !== undefined && KEY_PATTERN.test(tom) ? tom : version.original_key;
@@ -59,6 +62,9 @@ export default async function SongPage({ params, searchParams }: { params: Promi
         <Link className="inline-flex min-h-11 items-center border border-borda px-3" href={`?tom=${encodeURIComponent(up)}`} aria-label={`Subir meio tom para ${up}`}>+½</Link>
         {target !== version.original_key ? <Link className="text-ambar-claro underline" href="?">Voltar ao original</Link> : null}
       </nav>
+      {ai.enabled && ai.configured && can(ctx, "repertoire.manage") ? (
+        <ChordAiRefresh versionId={version.id} title={version.songs.title} artist={version.songs.artist ?? ""} songKey={version.original_key} emptyChords={!/\[[^\]]+\]/.test(version.chordpro)} />
+      ) : null}
       <ChordSheet song={song} tone="paper" />
       {version.songs.copyright_notice ? <p className="mt-8 text-xs text-texto-2">{version.songs.copyright_notice}</p> : null}
     </>

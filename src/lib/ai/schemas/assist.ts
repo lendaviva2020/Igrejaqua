@@ -42,3 +42,14 @@ export function parseAiJson<T>(rawText: string, schema: z.ZodType<T>): { ok: tru
   const parsed = schema.safeParse(json);
   return parsed.success ? { ok: true, data: parsed.data } : { ok: false, reason: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
 }
+
+/** Cifra com IA: ChordPro + tom; a conferência da letra é feita depois, em validators/chords. */
+export const ChordDraftOutputSchema = z
+  .object({
+    chordpro: z.string().trim().min(3).max(24_000),
+    key: z.string().trim().max(4).nullable().optional(),
+    confidence: z.enum(["alta", "media", "baixa"]),
+    notes: z.string().trim().max(300).nullable().optional(),
+  })
+  .strict();
+export type ChordDraftOutput = z.infer<typeof ChordDraftOutputSchema>;

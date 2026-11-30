@@ -3,9 +3,12 @@
 import { z } from "zod";
 import { runAssist } from "@/lib/ai/assist";
 import { ASSIST_LIMITS, PROMPT_VERSIONS } from "@/lib/ai/config";
-import { buildBibleExplainPrompt, buildContentDraftPrompt, buildPastoralInsightsPrompt } from "@/lib/ai/prompts/assist";
+import { buildBibleExplainPrompt, buildChordDraftPrompt, buildContentDraftPrompt, buildPastoralInsightsPrompt } from "@/lib/ai/prompts/assist";
 import { CONTENT_TONES } from "./tones";
-import { BibleExplainOutputSchema, ContentDraftOutputSchema, PastoralInsightsOutputSchema } from "@/lib/ai/schemas/assist";
+import { BibleExplainOutputSchema, ChordDraftOutputSchema, ContentDraftOutputSchema, PastoralInsightsOutputSchema } from "@/lib/ai/schemas/assist";
+import { checkChordDraft } from "@/lib/ai/validators/chords";
+import { can } from "@/lib/permissions/capabilities";
+import { KEY_PATTERN } from "@/modules/repertoire/schemas";
 import { cleanGeneratedText, onlyKnownNumbers, redactPersonalData } from "@/lib/ai/validators/assist";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { findBookBySlug } from "@/lib/bible/books";
@@ -178,4 +181,56 @@ export async function pastoralInsightsAction(): Promise<Result<PastoralInsights>
   const actions = result.data.actions.map(cleanGeneratedText).filter((a) => a.length > 0 && onlyKnownNumbers(a, allowed));
   if (observations.length + actions.length === 0) return fail("AI_UNAVAILABLE", "As sugestões geradas não passaram na conferência dos números. Tente de novo.");
   return ok({ observations, actions });
+}
+
+// ===== Cifra com IA (repertório) =====
+
+const ChordInput = z.object({
+  title: z.string().trim().min(2, "Informe o título da música.").max(200),
+  artist: z.string().trim().max(200).optional(),
+  key: z.string().trim().regex(KEY_PATTERN, "Tom inválido.").optional(),
+  lyrics: z.string().trim().max(ASSIST_LIMITS.maxLyricsChars, "Letra longa demais (até 6.000 caracteres).").optional(),
+}).strict();
+
+export interface ChordDraft {
+  readonly chordpro: string;
+  readonly key: string | null;
+  readonly confidence: "alta" | "media" | "baixa";
+  readonly notes: string | null;
+  /** true = só harmonia (nenhuma letra foi colada). */
+  readonly harmonyOnly: boolean;
+}
+
+/**
+ * Monta um RASCUNHO de cifra. Com a letra que a igreja colou, a IA só posiciona acordes (a letra é conferida palavra
+ * por palavra); sem letra, devolve só a harmonia. A IA nunca é fonte de letra (direitos autorais).
+ */
+export async function draftChordsAction(input: unknown): Promise<Result<ChordDraft>> {
+  const parsed = ChordInput.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Dados inválidos.", zodFieldErrors(parsed.error.issues));
+  const ctx = await resolveChurchContext();
+  if (!can(ctx, "repertoire.manage")) return fail("FORBIDDEN", "Apenas quem cuida do repertório pode gerar cifras.");
+  const lyrics = parsed.data.lyrics !== undefined && parsed.data.lyrics.length >= 10 ? redactPersonalData(parsed.data.lyrics) : null;
+
+  const result = await runAssist({
+    churchId: ctx.churchId, userId: ctx.userId, kind: "chord_draft", promptVersion: PROMPT_VERSIONS.chordDraft,
+    messages: buildChordDraftPrompt({
+      title: redactPersonalData(parsed.data.title), artist: parsed.data.artist ? redactPersonalData(parsed.data.artist) : null,
+      key: parsed.data.key ?? null, lyrics,
+    }),
+    schema: ChordDraftOutputSchema,
+    options: { maxTokens: 3_500, temperature: 0.2 },
+  });
+  if (!result.ok) return result;
+
+  const check = checkChordDraft(result.data.chordpro, lyrics);
+  if (!check.ok) {
+    console.error("ai_chord_rejected", check.reason, check.detail.slice(0, 120));
+    const message = check.reason === "lyrics_changed" ? "A IA alterou a letra, então o rascunho foi descartado. Tente de novo."
+      : check.reason === "lyrics_invented" ? "A IA tentou escrever letra que não foi colada, então o rascunho foi descartado. Cole a letra ou tente de novo."
+      : "A cifra gerada não passou na conferência de acordes. Tente de novo.";
+    return fail("AI_UNAVAILABLE", message);
+  }
+  const key = result.data.key !== null && result.data.key !== undefined && KEY_PATTERN.test(result.data.key) ? result.data.key : parsed.data.key ?? null;
+  return ok({ chordpro: check.chordpro, key, confidence: result.data.confidence, notes: result.data.notes ? cleanGeneratedText(result.data.notes).slice(0, 300) : null, harmonyOnly: lyrics === null });
 }

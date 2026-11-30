@@ -90,6 +90,7 @@ Todos seguem `runAssist` (`src/lib/ai/assist.ts`): limite de 20/h por pessoa →
 |---|---|---|---|
 | Rascunho de comunicado/devocional (`content-draft-v1`) | administração e `manage_content` | anotações da liderança com e-mail, telefone e CPF removidos | HTML/controle removidos; referência bíblica só se `parseReference` reconhecer; preenche o formulário, nunca publica |
 | Explicar passagem (`bible-explain-v1`) | qualquer membro | texto bíblico buscado no servidor (público), até 60 versículos | formato estrito (2–5 ensinos); aviso "confira com a Bíblia e a liderança" |
+| Cifra com IA (`chord-draft-v1`) | administração e `manage_repertoire` | título, intérprete, tom e a letra que a própria igreja colou (opcional) | **a IA nunca é fonte de letra**: com letra colada, a letra da saída é conferida palavra por palavra; sem letra, só acordes/rótulos curtos/repetições são aceitos; acordes validados por notação; rascunho com prévia, salvo só por ação humana |
 | Sugestões pastorais (`pastoral-insights-v1`) | administração | apenas números agregados do engajamento (30 dias) | frases que citem número ausente dos dados são descartadas |
 
 **Oração nunca vai à IA** (§6): o texto dos pedidos é sensível; o painel mostra só contagens.

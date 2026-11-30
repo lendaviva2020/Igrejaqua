@@ -177,3 +177,14 @@ select tests.eq('administração vê todos os integrantes', (select count(*) fro
 reset role;
 
 \echo 'OK visibilidade'
+
+-- ===== Cifra com IA (20261130000100) =====
+select tests.login('00000000-0000-0000-0000-000000e9e002','m1@eng.test');
+set role authenticated;
+select tests.denied('membro sem manage_repertoire não gera cifra', format($q$select public.ai_begin_assist_run(%L, 'chord_draft', 'chord-draft-v1', null)$q$, :'ch'));
+reset role;
+select tests.login('00000000-0000-0000-0000-000000e9e001','dono@eng.test');
+set role authenticated;
+select public.ai_begin_assist_run(:'ch', 'chord_draft', 'chord-draft-v1', null);
+reset role;
+\echo 'OK cifra com IA'

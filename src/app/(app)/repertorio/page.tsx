@@ -6,13 +6,14 @@ import { PageHeader } from "@/components/shared/page-header";
 import { resolveChurchContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions/capabilities";
 import { listSongs } from "@/modules/repertoire/queries";
+import { getAiState } from "@/modules/settings/queries";
 import { SongForm } from "./song-form";
 
 export const metadata: Metadata = { title: "Repertório" };
 
 export default async function RepertoirePage() {
   const ctx = await resolveChurchContext();
-  const songs = await listSongs(ctx.churchId);
+  const [songs, ai] = await Promise.all([listSongs(ctx.churchId), getAiState(ctx.churchId)]);
   return (
     <>
       <PageHeader title="Repertório" description="Músicas e cifras da igreja." actions={<Link href="/repertorio/biblioteca" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-borda px-4 text-sm font-semibold hover:border-ambar"><LibraryBig aria-hidden="true" size={16} className="text-ambar" />Biblioteca aberta</Link>} />
@@ -30,7 +31,7 @@ export default async function RepertoirePage() {
           ))}
         </ul>
       )}
-      {can(ctx, "repertoire.manage") ? <section aria-labelledby="nova" className="mt-10"><h2 id="nova" className="mb-3 text-2xl">Nova música</h2><SongForm /></section> : null}
+      {can(ctx, "repertoire.manage") ? <section aria-labelledby="nova" className="mt-10"><h2 id="nova" className="mb-3 text-2xl">Nova música</h2><SongForm aiReady={ai.enabled && ai.configured} /></section> : null}
     </>
   );
 }

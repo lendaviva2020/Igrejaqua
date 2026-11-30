@@ -8,7 +8,7 @@ import { fail, fromPostgrestError, ok, type Result } from "@/lib/result";
 import { allow } from "@/lib/security/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type AssistKind = "content_draft" | "bible_explain" | "pastoral_insights";
+export type AssistKind = "content_draft" | "bible_explain" | "pastoral_insights" | "chord_draft";
 
 export interface AssistRequest<T> {
   readonly churchId: string;

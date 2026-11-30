@@ -90,3 +90,30 @@ export function buildPastoralInsightsPrompt(payload: PastoralInsightsPayload): r
     { role: "user", content: `<dados>${JSON.stringify(payload)}</dados>` },
   ];
 }
+
+export interface ChordDraftPayload {
+  readonly title: string;
+  readonly artist: string | null;
+  readonly key: string | null;
+  /** Letra colada pela própria igreja; null = só harmonia, sem letra. */
+  readonly lyrics: string | null;
+}
+
+const CHORD_SYSTEM = [
+  "Você é músico de um ministério de louvor de igreja evangélica brasileira e escreve cifras no formato ChordPro: acordes entre colchetes antes da sílaba, como [G]Grande é o [D]Senhor.",
+  "Use a harmonia mais conhecida da música indicada (título e intérprete). Se não conhecer a música com segurança, proponha uma harmonia simples e coerente no tom e marque confidence \"baixa\".",
+  "Acordes em notação usual (C, F#m7, Bb/D, Gsus4, A2, Dmaj7). Use o tom informado em key; se key for null, escolha o tom mais comum da gravação e informe em key.",
+  "Marque seções com {start_of_verse: Verso 1}/{end_of_verse}, {start_of_chorus: Refrão}/{end_of_chorus}, {start_of_bridge: Ponte}/{end_of_bridge}; use {comment: Intro} para intro e solos.",
+  "SE lyrics vier preenchida: reproduza TODAS as linhas da letra exatamente como vieram, na mesma ordem, sem acrescentar, remover, corrigir ou repetir palavras; apenas insira acordes e marcações de seção.",
+  "SE lyrics for null: NÃO escreva nenhuma palavra da letra (direitos autorais). Escreva só a sequência de acordes por seção, uma linha por frase musical, como \"[G] [D] | [Em] [C]\", podendo indicar repetição como (2x).",
+  "Nunca escreva letra de música que não tenha vindo em lyrics, nem em comentários.",
+  "Responda SOMENTE com JSON: {\"chordpro\":\"...\",\"key\":\"G\",\"confidence\":\"alta|media|baixa\",\"notes\":\"observação curta ou null\"}.",
+  DATA_GUARD,
+].join(" ");
+
+export function buildChordDraftPrompt(payload: ChordDraftPayload): readonly ChatMessage[] {
+  return [
+    { role: "system", content: CHORD_SYSTEM },
+    { role: "user", content: `<dados>${JSON.stringify(payload)}</dados>` },
+  ];
+}

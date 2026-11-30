@@ -2,7 +2,7 @@ import { getVercelOidcTokenSync } from "@vercel/oidc";
 import { z } from "zod";
 
 /** Versões de prompt registradas em ai_generation_runs.prompt_version (AI_ENGINE §2). */
-export const PROMPT_VERSIONS = { schedule: "schedule-v1", repertoire: "repertoire-v1", contentDraft: "content-draft-v1", bibleExplain: "bible-explain-v1", pastoralInsights: "pastoral-insights-v1" } as const;
+export const PROMPT_VERSIONS = { schedule: "schedule-v1", repertoire: "repertoire-v1", contentDraft: "content-draft-v1", bibleExplain: "bible-explain-v1", pastoralInsights: "pastoral-insights-v1", chordDraft: "chord-draft-v1" } as const;
 
 /** Repertório automático (job diário): janela, lote e tamanho do setlist. */
 export const REPERTOIRE_LIMITS = {
@@ -22,6 +22,7 @@ export const ASSIST_LIMITS = {
   maxNotesChars: 3_000,
   maxPassageVerses: 60,
   maxDraftBodyChars: 4_000,
+  maxLyricsChars: 6_000,
 } as const;
 
 /** Limites de custo, tamanho e abuso (AI_ENGINE §7). */

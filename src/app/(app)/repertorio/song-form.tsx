@@ -11,14 +11,15 @@ import { CreateSongSchema, MUSICAL_KEYS } from "@/modules/repertoire/schemas";
 import type { z } from "zod";
 import type { SongImportResult } from "@/modules/repertoire/import-actions";
 import { SongImport } from "./song-import";
+import { ChordAiPanel } from "./chord-ai-panel";
 
 type FormValues = z.input<typeof CreateSongSchema>;
 
-export function SongForm() {
+export function SongForm({ aiReady }: { aiReady: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const { register, handleSubmit, reset, getValues, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, getValues, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(CreateSongSchema),
     defaultValues: { title: "", artist: "", originalKey: "G", chordpro: "", referenceUrl: "" },
   });
@@ -47,6 +48,17 @@ export function SongForm() {
   return (
     <>
     <SongImport onImported={applyImport} getSearchTerms={() => ({ title: getValues("title") ?? "", artist: getValues("artist") ?? "" })} />
+    {aiReady ? (
+      <ChordAiPanel
+        applyLabel="Usar esta cifra no formulário"
+        getSong={() => ({ title: getValues("title") ?? "", artist: getValues("artist") ?? "", key: getValues("originalKey") ?? "" })}
+        onApply={(draft) => {
+          setValue("chordpro", draft.chordpro, { shouldDirty: true, shouldValidate: true });
+          if (draft.key !== null && (MUSICAL_KEYS as readonly string[]).includes(draft.key)) setValue("originalKey", draft.key as FormValues["originalKey"], { shouldDirty: true });
+          return null;
+        }}
+      />
+    ) : null}
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4" noValidate>
       <FormField label="Título" error={errors.title?.message} {...register("title")} />
       <FormField label="Autor/Intérprete (opcional)" error={errors.artist?.message} {...register("artist")} />
