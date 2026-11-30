@@ -29,6 +29,13 @@ export async function createSongAction(input: unknown): Promise<Result<{ songId:
     p_chordpro: parsed.data.chordpro,
     p_bpm: parsed.data.bpm ?? null,
     p_reference_url: parsed.data.referenceUrl ?? null,
+    p_album: parsed.data.album ?? null,
+    p_time_signature: parsed.data.timeSignature ?? null,
+    p_origin: parsed.data.origin,
+    p_rights_confirmed: parsed.data.rightsConfirmed,
+    p_source_type: parsed.data.sourceType,
+    p_source_url: parsed.data.sourceUrl ?? null,
+    p_attribution: parsed.data.artist ?? null,
   });
   if (error) return fromPostgrestError(error);
   revalidatePath("/repertorio");

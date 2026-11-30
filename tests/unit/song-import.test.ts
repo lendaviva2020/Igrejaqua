@@ -184,9 +184,9 @@ describe("cifra colada", async () => {
 describe("formulário de música", async () => {
   const { CreateSongSchema } = await import("@/modules/repertoire/schemas");
   it("BPM vazio é aceito (opcional) e fora da faixa tem mensagem em português", () => {
-    expect(CreateSongSchema.safeParse({ title: "T", originalKey: "G", chordpro: "", bpm: "" }).success).toBe(true);
-    expect(CreateSongSchema.parse({ title: "T", originalKey: "G", chordpro: "", bpm: "72" }).bpm).toBe(72);
-    const bad = CreateSongSchema.safeParse({ title: "T", originalKey: "G", chordpro: "", bpm: "5" });
+    expect(CreateSongSchema.safeParse({ title: "T", originalKey: "G", chordpro: "", bpm: "", rightsConfirmed: true }).success).toBe(true);
+    expect(CreateSongSchema.parse({ title: "T", originalKey: "G", chordpro: "", bpm: "72", rightsConfirmed: true }).bpm).toBe(72);
+    const bad = CreateSongSchema.safeParse({ title: "T", originalKey: "G", chordpro: "", bpm: "5", rightsConfirmed: true });
     expect(bad.success).toBe(false);
     expect(bad.error?.issues[0]?.message).toBe("BPM entre 30 e 300");
   });
@@ -221,7 +221,7 @@ describe("YouTube", async () => {
 describe("link de referência no formulário", async () => {
   const { CreateSongSchema } = await import("@/modules/repertoire/schemas");
   it("opcional, só https e até 500 caracteres", () => {
-    const base = { title: "T", originalKey: "G", chordpro: "" };
+    const base = { title: "T", originalKey: "G", chordpro: "", rightsConfirmed: true as const };
     expect(CreateSongSchema.safeParse({ ...base, referenceUrl: "" }).success).toBe(true);
     expect(CreateSongSchema.parse({ ...base, referenceUrl: " https://youtu.be/dQw4w9WgXcQ " }).referenceUrl).toBe("https://youtu.be/dQw4w9WgXcQ");
     for (const bad of ["http://youtu.be/x", "javascript:alert(1)", "youtube.com/watch", `https://a.com/${"a".repeat(600)}`]) {

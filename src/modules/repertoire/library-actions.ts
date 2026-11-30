@@ -39,6 +39,10 @@ export async function addLibrarySongAction(input: unknown): Promise<Result<{ son
     p_chordpro: song.chordpro,
     p_bpm: song.bpm,
     p_reference_url: song.sourceUrl,
+    p_origin: "public_domain",
+    p_source_type: "library",
+    p_source_url: song.sourceUrl,
+    p_attribution: song.copyrightNotice.slice(0, 300),
   });
   if (error) return fromPostgrestError(error);
   const songId = String(data);

@@ -100,6 +100,17 @@ export function parseChord(chord: string): ParsedChord | null {
   return { root: match[1] as string, quality: match[2] ?? "", bass: match[3] ?? null };
 }
 
+/**
+ * Reconhecedor estrito de nomes de acorde (validação e avisos): raiz, qualidade (m, maj, min, dim, aug, sus, add,
+ * °, ø, +), extensões (5, 6, 7, 9, 11, 13, b5, #9…), parênteses curtos e baixo/inversão. Ex.: C, F#m7, Bb/D, Gsus4,
+ * Am7(b5), E7(9), C°, Dmaj7, A2, D4, C5 (power chord), Ebaug, F#dim7, G7sus4, Cadd9/E.
+ */
+const STRICT_CHORD = /^[A-G](?:#|b)?(?:maj|min|m|dim|aug|sus|add|°|º|ø|\+)?(?:[0-9]{1,2})?(?:(?:maj|sus|add|m|b|#|\+|-)[0-9]{1,2})*(?:\([^)\s]{1,8}\))?(?:\/[A-G](?:#|b)?)?$/;
+
+export function isValidChordName(chord: string): boolean {
+  return STRICT_CHORD.test(chord.trim());
+}
+
 /** Transpõe um acorde. Acordes não reconhecidos são devolvidos intactos (ex.: "N.C."). */
 export function transposeChord(chord: string, semitones: number, useFlats: boolean): string {
   const parsed = parseChord(chord);

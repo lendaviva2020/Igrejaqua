@@ -129,7 +129,7 @@ select tests.denied('membro cria música via função', format($q$select public.
 reset role;
 select tests.login('00000000-0000-0000-0000-0000000000a3','a3@a.test');
 set role authenticated;
-select public.create_song(:'church_a','Grande é o Senhor','Autor','G','[G]Grande é o [D]Senhor') as song_a \gset
+select public.create_song(:'church_a','Grande é o Senhor','Autor','G','[G]Grande é o [D]Senhor', p_rights_confirmed => true) as song_a \gset
 select tests.eq('música + versão padrão criadas', (select count(*) from public.song_versions where song_id = :'song_a' and is_default and status='published'), 1);
 reset role;
 select tests.login('00000000-0000-0000-0000-0000000000b1','b1@b.test');
@@ -296,7 +296,7 @@ reset role;
 select id as ver_a from public.song_versions where song_id = :'song_a' and is_default \gset
 select tests.login('00000000-0000-0000-0000-0000000000a3','a3@a.test');
 set role authenticated;
-select public.create_song(:'church_a','Segunda música','Autor','D','[D]Teste') as song_a2 \gset
+select public.create_song(:'church_a','Segunda música','Autor','D','[D]Teste', p_rights_confirmed => true) as song_a2 \gset
 select id as ver_a2 from public.song_versions where song_id = :'song_a2' \gset
 select public.add_to_setlist(:'s_c2', :'ver_a') as sl1 \gset
 select public.add_to_setlist(:'s_c2', :'ver_a2', 'E') as sl2 \gset

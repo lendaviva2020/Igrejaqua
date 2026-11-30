@@ -63,7 +63,12 @@ describe("validações Zod", () => {
     expect(CreateSongSchema.safeParse({ title: "A", originalKey: "H", chordpro: "" }).success).toBe(false);
     expect(CreateSongSchema.safeParse({ title: "A", originalKey: "G", chordpro: "x".repeat(65537) }).success).toBe(false);
     expect(CreateSongSchema.safeParse({ title: "A", originalKey: "G", chordpro: "", church_id: "x" }).success).toBe(false);
-    expect(CreateSongSchema.safeParse({ title: "A", originalKey: "F#m", chordpro: "[F#m]a", bpm: "72" }).success).toBe(true);
+    expect(CreateSongSchema.safeParse({ title: "A", originalKey: "F#m", chordpro: "[F#m]a", bpm: "72", rightsConfirmed: true }).success).toBe(true);
+    // Sem a declaração de direito de uso, não salva; origem "domínio público" não pode vir do formulário.
+    expect(CreateSongSchema.safeParse({ title: "A", originalKey: "G", chordpro: "" }).success).toBe(false);
+    expect(CreateSongSchema.safeParse({ title: "A", originalKey: "G", chordpro: "", rightsConfirmed: false }).success).toBe(false);
+    expect(CreateSongSchema.safeParse({ title: "A", originalKey: "G", chordpro: "", rightsConfirmed: true, origin: "public_domain" }).success).toBe(false);
+    expect(CreateSongSchema.safeParse({ title: "A", originalKey: "G", chordpro: "", rightsConfirmed: true, timeSignature: "4/5" }).success).toBe(false);
   });
   it("church_id vindo do cliente é rejeitado (.strict)", () => {
     expect(CreateMinistrySchema.safeParse({ name: "Louvor", church_id: "outra" }).success).toBe(false);

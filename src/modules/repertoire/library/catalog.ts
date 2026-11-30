@@ -101,3 +101,8 @@ export function libraryLanguages(): readonly { readonly code: string; readonly n
 export function librarySource(): z.infer<typeof FileSchema>["source"] {
   return load().source;
 }
+
+/** Índice leve (sem cifra) para comparar uma música identificada com a Biblioteca aberta. */
+export function libraryCandidates(): readonly { readonly id: string; readonly title: string; readonly artist: string | null; readonly key: string; readonly hasChords: boolean; readonly licenseLabel: string }[] {
+  return load().songs.map(({ song }) => ({ id: song.id, title: song.title, artist: song.writer, key: song.key, hasChords: song.hasChords, licenseLabel: song.licenseLabel }));
+}

@@ -1,4 +1,5 @@
 import { ChordProError, parseChordPro } from "@/lib/chords/chordpro";
+import { isValidChordName } from "@/lib/music-theory";
 
 /**
  * Conferência determinística da "Cifra com IA" (AI_ENGINE §4). Nada aqui conserta a saída do modelo:
@@ -8,8 +9,6 @@ import { ChordProError, parseChordPro } from "@/lib/chords/chordpro";
  * ser palavra por palavra a mesma; sem letra, a saída só pode ter acordes, rótulos curtos e marcações de repetição.
  */
 
-/** Acorde em notação usual: C, F#m7, Bb/D, Gsus4, Am7(b5), E7(9), C°, Dmaj7, A2. */
-const CHORD = /^[A-G](?:#|b)?(?:m(?!aj)|maj|min|dim|aug|sus|add|°|º|\+)?[0-9]{0,2}(?:(?:maj|sus|add|m|b|#)[0-9]{1,2})*(?:\([^)\s]{1,8}\))?(?:\/[A-G](?:#|b)?)?$/;
 const CHORD_TOKEN = /\[([^\]\n]{1,20})\]/g;
 const DIRECTIVE = /^\{\s*[a-zA-Z_]+\s*(?::.*)?\}$/;
 /** O que pode sobrar numa linha "só de acordes": separadores de compasso, repetições (2x), pausas. */
@@ -57,7 +56,7 @@ export function checkChordDraft(chordpro: string, providedLyrics: string | null)
 
   const chords = [...text.matchAll(CHORD_TOKEN)].map((m) => (m[1] ?? "").trim());
   if (chords.length === 0) return { ok: false, reason: "no_chords", detail: "nenhum acorde" };
-  const bad = chords.find((c) => !CHORD.test(c));
+  const bad = chords.find((c) => !isValidChordName(c));
   if (bad !== undefined) return { ok: false, reason: "bad_chord", detail: `acorde não reconhecido: ${bad.slice(0, 20)}` };
 
   for (const line of text.split("\n")) {

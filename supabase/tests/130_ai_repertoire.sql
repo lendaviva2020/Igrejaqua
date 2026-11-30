@@ -26,9 +26,9 @@ select tests.login('00000000-0000-0000-0000-0000000000a8','pastor@rep.test');
 set role authenticated;
 select public.create_church('Igreja Rep','igreja-rep') as church_r \gset
 select public.set_church_ai(:'church_r', true, 'termo-v1');
-select public.create_song(:'church_r', 'Canção Um', 'Grupo', 'G', '[G]la', null::smallint) as song1 \gset
-select public.create_song(:'church_r', 'Canção Dois', 'Grupo', 'D', '[D]la', null::smallint) as song2 \gset
-select public.create_song(:'church_r', 'Canção Três', 'Grupo', 'E', '[E]la', null::smallint) as song3 \gset
+select public.create_song(:'church_r', 'Canção Um', 'Grupo', 'G', '[G]la', null::smallint, p_rights_confirmed => true) as song1 \gset
+select public.create_song(:'church_r', 'Canção Dois', 'Grupo', 'D', '[D]la', null::smallint, p_rights_confirmed => true) as song2 \gset
+select public.create_song(:'church_r', 'Canção Três', 'Grupo', 'E', '[E]la', null::smallint, p_rights_confirmed => true) as song3 \gset
 select public.create_event(:'church_r', 'Culto Rep', 'service', (now() + interval '2 days')::timestamp, (now() + interval '2 days 2 hours')::timestamp) as event_r \gset
 reset role;
 select s.id as session_r from public.event_sessions s where s.event_id = :'event_r' \gset

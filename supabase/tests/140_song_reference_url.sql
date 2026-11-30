@@ -27,17 +27,17 @@ set role authenticated;
 select public.create_church('Igreja Ref','igreja-ref') as church_ref \gset
 
 -- Com link https: gravado. Chamada antiga (6 argumentos) continua válida, sem link.
-select public.create_song(:'church_ref', 'Com vídeo', 'Grupo', 'G', '[G]la', null::smallint, 'https://www.youtube.com/watch?v=abcdefghijk') as song_v \gset
-select public.create_song(:'church_ref', 'Sem vídeo', 'Grupo', 'D', '[D]la', null::smallint) as song_s \gset
+select public.create_song(:'church_ref', 'Com vídeo', 'Grupo', 'G', '[G]la', null::smallint, 'https://www.youtube.com/watch?v=abcdefghijk', p_rights_confirmed => true) as song_v \gset
+select public.create_song(:'church_ref', 'Sem vídeo', 'Grupo', 'D', '[D]la', null::smallint, p_rights_confirmed => true) as song_s \gset
 select tests.eq_text('link gravado', (select reference_url from public.songs where id = :'song_v'), 'https://www.youtube.com/watch?v=abcdefghijk');
 select tests.eq_text('chamada antiga sem link', (select coalesce(reference_url, 'nulo') from public.songs where id = :'song_s'), 'nulo');
-select public.create_song(:'church_ref', 'Vazio', null, 'E', '', null::smallint, '   ') as song_e \gset
+select public.create_song(:'church_ref', 'Vazio', null, 'E', '', null::smallint, '   ', p_rights_confirmed => true) as song_e \gset
 select tests.eq_text('vazio vira nulo', (select coalesce(reference_url, 'nulo') from public.songs where id = :'song_e'), 'nulo');
 
 -- Esquemas perigosos e http são recusados pelo banco.
-select tests.denied('javascript: recusado', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,'javascript:alert(1)')$q$, :'church_ref'));
-select tests.denied('http recusado', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,'http://exemplo.com')$q$, :'church_ref'));
-select tests.denied('aspas recusadas', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,'https://a.com/"onmouseover=x')$q$, :'church_ref'));
+select tests.denied('javascript: recusado', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,'javascript:alert(1)', p_rights_confirmed => true)$q$, :'church_ref'));
+select tests.denied('http recusado', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,'http://exemplo.com', p_rights_confirmed => true)$q$, :'church_ref'));
+select tests.denied('aspas recusadas', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,'https://a.com/"onmouseover=x', p_rights_confirmed => true)$q$, :'church_ref'));
 select tests.denied('link longo demais', format($q$select public.create_song(%L,'X',null,'G','',null::smallint,%L)$q$, :'church_ref', 'https://a.com/' || repeat('a', 600)));
 
 -- Atualizar o link: gestor pode; pessoa de outra igreja não enxerga nem altera.

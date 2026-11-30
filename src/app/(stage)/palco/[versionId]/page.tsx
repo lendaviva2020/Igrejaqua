@@ -9,6 +9,8 @@ import { transposeKey } from "@/lib/music-theory";
 import { getVersion } from "@/modules/repertoire/queries";
 import { KEY_PATTERN } from "@/modules/repertoire/schemas";
 import { WakeLock } from "./wake-lock";
+import { StageControls } from "./stage-controls";
+import { KeySelect } from "@/components/music/key-select";
 
 export const metadata: Metadata = { title: "Palco" };
 
@@ -32,6 +34,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
   return (
     <div style={{ ["--stage-size" as string]: `${size}rem` }} className="mx-auto max-w-5xl px-6 pb-24 pt-6">
       <WakeLock />
+      <StageControls />
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-palco-mudo pb-4">
         <div>
           <h1 className="font-display text-4xl">{version.songs.title}</h1>
@@ -43,6 +46,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
           <Link className={ctl} href={link(target, Math.max(sizeIndex - 1, 0))} aria-label="Diminuir letra">A−</Link>
           <Link className={ctl} href={link(target, Math.min(sizeIndex + 1, SIZES.length - 1))} aria-label="Aumentar letra">A+</Link>
           <Link className={ctl} href={`/repertorio/${version.song_id}?tom=${encodeURIComponent(target)}`}>Sair</Link>
+          <KeySelect originalKey={version.original_key} current={target} />
         </nav>
       </header>
       <ChordSheet song={song} tone="stage" />
