@@ -13,10 +13,14 @@ const json = (body: unknown, status = 200): Response => new Response(JSON.string
 const deps = (fetchImpl: typeof fetch) => ({ fetchImpl, sleep: async () => undefined, random: () => 0, breaker: createCircuitBreaker({ failureThreshold: 3, openMs: 1000, now: () => 0 }) });
 
 describe("parseAiConfig", () => {
-  it("retorna null sem chave ou sem modelo (produto funciona sem IA)", () => {
+  it("retorna null sem chave (produto funciona sem IA)", () => {
     expect(parseAiConfig({})).toBeNull();
-    expect(parseAiConfig({ DEEPSEEK_API_KEY: "abcdefghij" })).toBeNull();
     expect(parseAiConfig({ DEEPSEEK_MODEL: "m" })).toBeNull();
+  });
+  it("só a chave da DeepSeek basta: o modelo padrão é deepseek-chat", () => {
+    const cfg = parseAiConfig({ DEEPSEEK_API_KEY: "abcdefghij", VERCEL: "1", AI_GATEWAY_API_KEY: "gw-chave-123456" });
+    expect(cfg?.baseUrl).toBe("https://api.deepseek.com");
+    expect(cfg?.model).toBe("deepseek-chat");
   });
   it("normaliza a URL-base e aplica o padrão", () => {
     expect(parseAiConfig({ DEEPSEEK_API_KEY: "abcdefghij", DEEPSEEK_MODEL: "m", DEEPSEEK_BASE_URL: "https://x.test///" })?.baseUrl).toBe("https://x.test");

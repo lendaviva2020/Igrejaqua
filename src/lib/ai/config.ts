@@ -50,13 +50,14 @@ const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 const deepSeekSchema = z.object({
   DEEPSEEK_API_KEY: z.string().min(10),
   DEEPSEEK_BASE_URL: z.string().url().default("https://api.deepseek.com"),
-  DEEPSEEK_MODEL: z.string().min(1),
+  /** "deepseek-chat" é o nome estável da API oficial da DeepSeek (aponta para o modelo de chat vigente). */
+  DEEPSEEK_MODEL: z.string().min(1).default("deepseek-chat"),
 });
 const gatewayModelSchema = z.string().regex(/^[a-z0-9-]+\/[A-Za-z0-9._:-]+$/, "use o formato provedor/modelo");
 
 /**
  * Lê a configuração do provedor, nesta ordem:
- *  1. DeepSeek direto (DEEPSEEK_API_KEY + DEEPSEEK_MODEL);
+ *  1. DeepSeek direto (DEEPSEEK_API_KEY; DEEPSEEK_MODEL opcional, padrão "deepseek-chat");
  *  2. Vercel AI Gateway com chave (AI_GATEWAY_API_KEY), para desenvolvimento local e CI;
  *  3. Vercel AI Gateway com o token OIDC do próprio deploy (VERCEL=1): nenhuma chave guardada no projeto.
  * Retorna null quando nada está disponível: o produto funciona 100% sem IA.
