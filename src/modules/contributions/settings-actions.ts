@@ -55,8 +55,9 @@ export async function removePixKeyAction(): Promise<Result<{ removed: true }>> {
   const ctx = await resolveChurchContext();
   if (!can(ctx, "finance.manage")) return fail("FORBIDDEN", "Apenas a administração altera a chave Pix da igreja.");
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("church_pix_keys").delete().eq("church_id", ctx.churchId);
+  const { data, error } = await supabase.from("church_pix_keys").delete().eq("church_id", ctx.churchId).select("id");
   if (error) return fromPostgrestError(error);
+  if ((data ?? []).length === 0) return fail("FORBIDDEN", "Nada foi alterado: o item não existe mais ou você não tem permissão.");
   revalidatePath("/configuracoes");
   revalidatePath("/contribuir");
   return ok({ removed: true });

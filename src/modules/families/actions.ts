@@ -44,8 +44,9 @@ export async function removeFamilyMemberAction(input: unknown): Promise<Result<{
   const ctx = await resolveChurchContext();
   if (!can(ctx, "family.manage")) return fail("FORBIDDEN", "Apenas a administração gerencia famílias.");
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("family_members").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.id);
+  const { data, error } = await supabase.from("family_members").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.id).select("id");
   if (error) return fromPostgrestError(error);
+  if ((data ?? []).length === 0) return fail("FORBIDDEN", "Nada foi alterado: o item não existe mais ou você não tem permissão.");
   revalidatePath("/familias");
   return ok({ removed: true });
 }
@@ -56,8 +57,9 @@ export async function deleteFamilyAction(input: unknown): Promise<Result<{ delet
   const ctx = await resolveChurchContext();
   if (!can(ctx, "family.manage")) return fail("FORBIDDEN", "Apenas a administração gerencia famílias.");
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("families").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.familyId);
+  const { data, error } = await supabase.from("families").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.familyId).select("id");
   if (error) return fromPostgrestError(error);
+  if ((data ?? []).length === 0) return fail("FORBIDDEN", "Nada foi alterado: o item não existe mais ou você não tem permissão.");
   revalidatePath("/familias");
   return ok({ deleted: true });
 }

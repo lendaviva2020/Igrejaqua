@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
 export interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -9,7 +9,9 @@ export interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 /** Campo acessível: rótulo associado, erro anunciado (aria-describedby + role=alert). */
 export function FormField({ label, error, hint, id, className, ...props }: FormFieldProps) {
-  const fieldId = id ?? `f-${props.name ?? label}`;
+  // IDs derivados do rótulo/nome colidiam quando o mesmo formulário aparecia duas vezes na página.
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
   const errorId = `${fieldId}-err`;
   const hintId = `${fieldId}-hint`;
   return (

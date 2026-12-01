@@ -78,8 +78,9 @@ export async function deactivateCellAction(input: unknown): Promise<Result<{ upd
   const ctx = await resolveChurchContext();
   if (!can(ctx, "cell.manage")) return fail("FORBIDDEN", "Apenas a administração encerra células.");
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("cell_groups").update({ active: false }).eq("church_id", ctx.churchId).eq("id", parsed.data.cellId);
+  const { data, error } = await supabase.from("cell_groups").update({ active: false }).eq("church_id", ctx.churchId).eq("id", parsed.data.cellId).select("id");
   if (error) return fromPostgrestError(error);
+  if ((data ?? []).length === 0) return fail("FORBIDDEN", "Nada foi alterado: o item não existe mais ou você não tem permissão.");
   revalidatePath("/celulas");
   return ok({ updated: true });
 }

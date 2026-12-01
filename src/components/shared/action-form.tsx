@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createContext, useContext, useId, useRef, useState, useTransition, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { FormField, type FormFieldProps } from "@/components/shared/form-field";
 import type { Result } from "@/lib/result";
@@ -69,11 +69,12 @@ export function Field(props: FormFieldProps & { readonly name: string }) {
 export function SelectField({ label, name, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { readonly label: string; readonly name: string }) {
   const lookup = useContext(FieldErrorsContext);
   const error = lookup(name);
+  const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={`f-${name}`} className="text-sm font-medium text-texto">{label}</label>
-      <select id={`f-${name}`} name={name} aria-invalid={error ? true : undefined} className="min-h-11 rounded-controle border border-borda bg-fundo px-3 text-base text-texto" {...props}>{children}</select>
-      {error ? <p role="alert" className="text-sm text-perigo">{error}</p> : null}
+      <label htmlFor={id} className="text-sm font-medium text-texto">{label}</label>
+      <select id={id} name={name} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} className="min-h-11 rounded-controle border border-borda bg-fundo px-3 text-base text-texto" {...props}>{children}</select>
+      {error ? <p id={`${id}-err`} role="alert" className="text-sm text-perigo">{error}</p> : null}
     </div>
   );
 }
@@ -81,11 +82,12 @@ export function SelectField({ label, name, children, ...props }: SelectHTMLAttri
 export function TextAreaField({ label, name, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { readonly label: string; readonly name: string }) {
   const lookup = useContext(FieldErrorsContext);
   const error = lookup(name);
+  const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={`f-${name}`} className="text-sm font-medium text-texto">{label}</label>
-      <textarea id={`f-${name}`} name={name} rows={3} aria-invalid={error ? true : undefined} className="rounded-controle border border-borda bg-fundo px-3 py-2 text-base text-texto" {...props} />
-      {error ? <p role="alert" className="text-sm text-perigo">{error}</p> : null}
+      <label htmlFor={id} className="text-sm font-medium text-texto">{label}</label>
+      <textarea id={id} name={name} rows={3} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} className="rounded-controle border border-borda bg-fundo px-3 py-2 text-base text-texto" {...props} />
+      {error ? <p id={`${id}-err`} role="alert" className="text-sm text-perigo">{error}</p> : null}
     </div>
   );
 }

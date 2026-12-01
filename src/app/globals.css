@@ -6,7 +6,7 @@
   --color-superficie: #171f33;
   --color-superficie-2: #1f2a44;
   --color-linha: #2b3856;
-  --color-borda: #5f7098;
+  --color-borda: #7383aa; /* ≥3:1 sobre fundo, superfície e superfície-2 (WCAG 1.4.11) */
   --color-texto: #f4efe6;
   --color-texto-2: #a9b3c9;
   --color-ambar: #f5a524;

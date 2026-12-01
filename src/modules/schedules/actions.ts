@@ -45,10 +45,11 @@ export async function removeLineupAction(input: unknown): Promise<Result<{ remov
   if (!can(ctx, "schedule.edit", ministryId)) return fail("FORBIDDEN", "Você não pode editar a escala deste ministério.");
   // Após publicada, o correto é cancelar (mantém histórico e notifica); só rascunho é apagado.
   const status = String((row as { status: unknown }).status);
-  const { error } = status === "draft"
-    ? await supabase.from("event_lineup").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.lineupId)
-    : await supabase.from("event_lineup").update({ status: "cancelled" }).eq("church_id", ctx.churchId).eq("id", parsed.data.lineupId);
+  const { data, error } = status === "draft"
+    ? await supabase.from("event_lineup").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.lineupId).select("id")
+    : await supabase.from("event_lineup").update({ status: "cancelled" }).eq("church_id", ctx.churchId).eq("id", parsed.data.lineupId).select("id");
   if (error) return fromPostgrestError(error);
+  if ((data ?? []).length === 0) return fail("FORBIDDEN", "Nada foi alterado: o item não existe mais ou você não tem permissão.");
   revalidatePath("/agenda", "layout");
   return ok({ removed: true });
 }

@@ -34,8 +34,9 @@ export async function removeUnavailabilityAction(input: unknown): Promise<Result
   if (!parsed.success) return fail("VALIDATION", "Registro inválido.");
   const ctx = await resolveChurchContext();
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("unavailabilities").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.id);
+  const { data, error } = await supabase.from("unavailabilities").delete().eq("church_id", ctx.churchId).eq("id", parsed.data.id).select("id");
   if (error) return fromPostgrestError(error);
+  if ((data ?? []).length === 0) return fail("FORBIDDEN", "Nada foi alterado: o item não existe mais ou você não tem permissão.");
   revalidatePath("/disponibilidade");
   return ok({ removed: true });
 }

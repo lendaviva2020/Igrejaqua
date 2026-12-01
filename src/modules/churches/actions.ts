@@ -14,7 +14,6 @@ const CreateChurchSchema = z
     slug: z.string().trim().toLowerCase().regex(/^[a-z0-9](?:[a-z0-9-]{1,48})[a-z0-9]$/, "Use 3–50 letras minúsculas, números ou hífen"),
   })
   .strict();
-const AcceptInvitationSchema = z.object({ token: z.string().trim().min(16).max(200) }).strict();
 const SwitchChurchSchema = z.object({ churchId: z.string().uuid() }).strict();
 
 async function setChurchCookie(churchId: string): Promise<void> {
@@ -31,20 +30,6 @@ export async function createChurchAction(input: unknown): Promise<Result<{ churc
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("create_church", { p_name: parsed.data.name, p_slug: parsed.data.slug });
   if (error) return error.code === "23505" ? fail("CONFLICT", "Este endereço já está em uso.", { slug: ["Já em uso"] }) : fromPostgrestError(error);
-  const churchId = z.string().uuid().parse(data);
-  await setChurchCookie(churchId);
-  return ok({ churchId });
-}
-
-export async function acceptInvitationAction(input: unknown): Promise<Result<{ churchId: string }>> {
-  const parsed = AcceptInvitationSchema.safeParse(input);
-  if (!parsed.success) return fail("VALIDATION", "Código de convite inválido.", zodFieldErrors(parsed.error.issues));
-  const user = await requireUser();
-  const fp = await clientFingerprint();
-  if (!(await allow(`accept-invite:${user.id}:${fp}`, 10, 3600))) return fail("RATE_LIMITED", "Muitas tentativas.");
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("accept_invitation", { p_token: parsed.data.token });
-  if (error) return fail("NOT_FOUND", "Convite inválido, expirado ou emitido para outro e-mail.");
   const churchId = z.string().uuid().parse(data);
   await setChurchCookie(churchId);
   return ok({ churchId });
