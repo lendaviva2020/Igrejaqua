@@ -92,9 +92,16 @@ function toFetchError(e: Error): PageFetchError {
 }
 
 function once(url: URL, deadline: number, allowJson: boolean): Promise<{ status: number; location: string | null; contentType: string; body: Buffer }> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolveOuter, rejectOuter) => {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) return reject(new PageFetchError("timeout"));
+    if (remaining <= 0) return rejectOuter(new PageFetchError("timeout"));
+    // O `timeout` do http.request só mede inatividade: um servidor que manda 1 byte por vez nunca o dispara.
+    // Este relógio corta a requisição no prazo TOTAL, haja tráfego ou não (BE-002/RT-006).
+    let settled = false;
+    const finish = (): boolean => { if (settled) return false; settled = true; clearTimeout(hardStop); return true; };
+    const resolve = (v: { status: number; location: string | null; contentType: string; body: Buffer }): void => { if (finish()) resolveOuter(v); };
+    const reject = (e: PageFetchError): void => { if (finish()) rejectOuter(e); };
+    const hardStop = setTimeout(() => { req.destroy(); reject(new PageFetchError("timeout")); }, remaining);
     const options: RequestOptions = {
       method: "GET",
       lookup: guardedLookup,

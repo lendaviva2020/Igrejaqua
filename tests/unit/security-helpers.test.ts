@@ -89,3 +89,16 @@ describe("erros seguros", () => {
     expect(zodFieldErrors([{ path: ["a", 0], message: "x" }, { path: ["a", 0], message: "y" }])).toEqual({ "a.0": ["x", "y"] });
   });
 });
+
+describe("safeNextPath — segmentos de ponto não viram outro site (RT-002)", async () => {
+  const { safeNextPath } = await import("@/lib/security/safe-redirect");
+  it("recusa caminhos que a normalização transforma em //host", () => {
+    for (const bad of ["/.//evil.com", "/././/evil.com", "/a/..//evil.com", "/%2e//evil.com", "/.//evil.com/x?y=1"]) {
+      const out = safeNextPath(bad, "/inicio");
+      expect(new URL(out, "https://igrejaqua.vercel.app").origin, bad).toBe("https://igrejaqua.vercel.app");
+    }
+  });
+  it("continua aceitando caminhos internos normais", () => {
+    expect(safeNextPath("/entrar/abc?x=1")).toBe("/entrar/abc?x=1");
+  });
+});

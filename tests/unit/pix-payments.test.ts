@@ -137,3 +137,16 @@ describe("estorno Mercado Pago (fetch simulado)", () => {
     await expect(refundPayment(cfg, "123", "k")).rejects.toThrow(/HTTP 400\.$/);
   });
 });
+
+describe("parseBrlToCents — ponto decimal do teclado do celular (IQ-003)", () => {
+  it("'10.50' é R$ 10,50 e '50.5' é R$ 50,50, nunca 100× maior", () => {
+    expect(parseBrlToCents("10.50")).toBe(1050);
+    expect(parseBrlToCents("50.5")).toBe(5050);
+    expect(parseBrlToCents("1250.00")).toBe(125000);
+  });
+  it("ponto como milhar só em grupos de 3 dígitos", () => {
+    expect(parseBrlToCents("1.250")).toBe(125000);
+    expect(parseBrlToCents("1.250.000,00")).toBe(125000000);
+    expect(parseBrlToCents("1.25.0")).toBeNull();
+  });
+});

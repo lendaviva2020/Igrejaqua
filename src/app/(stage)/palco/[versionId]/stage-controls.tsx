@@ -17,6 +17,7 @@ export function StageControls() {
   const frame = useRef<number | null>(null);
   const last = useRef<number | null>(null);
   const carry = useRef(0);
+  const controls = useRef<HTMLDivElement>(null);
 
   const stop = useCallback((): void => { setPlaying(false); }, []);
 
@@ -33,7 +34,11 @@ export function StageControls() {
       frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
-    const interrupt = (): void => setPlaying(false);
+    // Tocar/rolar a cifra pausa; tocar nos próprios controles (Pausar, +/−) não pode pausar nem religar por engano.
+    const interrupt = (e: Event): void => {
+      if (e.target instanceof Node && controls.current?.contains(e.target) === true) return;
+      setPlaying(false);
+    };
     window.addEventListener("wheel", interrupt, { passive: true });
     window.addEventListener("touchstart", interrupt, { passive: true });
     return () => {
@@ -68,7 +73,7 @@ export function StageControls() {
 
   const ctl = "inline-flex min-h-12 min-w-12 items-center justify-center gap-2 border border-palco-mudo px-3 text-palco-txt focus-visible:outline-2 focus-visible:outline-palco-acorde disabled:opacity-40";
   return (
-    <div role="group" aria-label="Rolagem e tela" className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-center gap-2 border-t border-palco-mudo/40 bg-palco/95 px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur">
+    <div ref={controls} role="group" aria-label="Rolagem e tela" className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-center gap-2 border-t border-palco-mudo/40 bg-palco/95 px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur">
       <button type="button" className={ctl} onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
         {playing ? <Pause aria-hidden="true" size={20} /> : <Play aria-hidden="true" size={20} />}<span>{playing ? "Pausar" : "Rolar"}</span>
       </button>

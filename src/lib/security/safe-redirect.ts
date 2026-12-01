@@ -6,7 +6,11 @@ export function safeNextPath(candidate: string | null | undefined, fallback = "/
   try {
     const url = new URL(candidate, "http://local.invalid");
     if (url.origin !== "http://local.invalid") return fallback;
-    return url.pathname + url.search;
+    const path = url.pathname + url.search;
+    // A normalização pode GERAR "//host" a partir de segmentos de ponto ("/.//evil.com" → "//evil.com"),
+    // que o navegador trata como outro site (RT-002): confere de novo o resultado final.
+    if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) return fallback;
+    return path;
   } catch {
     return fallback;
   }
