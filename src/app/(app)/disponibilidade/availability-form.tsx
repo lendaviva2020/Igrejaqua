@@ -49,9 +49,13 @@ export function AvailabilityForm() {
 export function RemoveUnavailabilityButton({ id }: { id: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <Button type="button" variant="secondary" disabled={pending} onClick={() => start(async () => { await removeUnavailabilityAction({ id }); router.refresh(); })}>
-      Remover
-    </Button>
+    <span className="flex flex-col items-end gap-1">
+      <Button type="button" variant="secondary" disabled={pending} onClick={() => { setError(null); start(async () => { const r = await removeUnavailabilityAction({ id }); if (r.ok) router.refresh(); else setError(r.error.message); }); }}>
+        Remover
+      </Button>
+      {error ? <span role="alert" className="text-xs text-perigo">{error}</span> : null}
+    </span>
   );
 }

@@ -10,6 +10,12 @@ function walk(dir: string): string[] {
 }
 
 const staticDir = join(process.cwd(), ".next", "static");
+/** No CI a varredura roda depois do build e não pode ser pulada: sem `.next` ali, o teste falha. */
+const bundleRequired = process.env["IQ_REQUIRE_BUNDLE"] === "1";
+
+describe.runIf(bundleRequired && !existsSync(staticDir))("bundle do navegador (obrigatório no CI)", () => {
+  it("existe .next/static para varrer", () => expect(existsSync(staticDir)).toBe(true));
+});
 
 describe.skipIf(!existsSync(staticDir))("bundle do navegador não contém segredos (SECURITY §6)", () => {
   const files = existsSync(staticDir) ? walk(staticDir).filter((f) => /\.(js|css|map)$/.test(f)) : [];

@@ -59,10 +59,14 @@ export function InviteForm() {
 export function RevokeInviteButton({ invitationId }: { invitationId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <Button type="button" variant="secondary" disabled={pending} onClick={() => start(async () => { await revokeInvitationAction({ invitationId }); router.refresh(); })}>
-      Revogar
-    </Button>
+    <span className="flex flex-col items-end gap-1">
+      <Button type="button" variant="secondary" disabled={pending} onClick={() => { setError(null); start(async () => { const r = await revokeInvitationAction({ invitationId }); if (r.ok) router.refresh(); else setError(r.error.message); }); }}>
+        Revogar
+      </Button>
+      {error ? <span role="alert" className="text-xs text-perigo">{error}</span> : null}
+    </span>
   );
 }
 
@@ -84,10 +88,10 @@ export function MemberRow({ membershipId, name, role, status, isSelf }: { member
         </div>
         {editable ? (
           <div className="flex flex-wrap items-center gap-2">
-            <select aria-label={`Papel de ${name}`} value={role} disabled={pending} onChange={(e) => run(() => changeMemberRoleAction({ membershipId, role: e.target.value }))} className="min-h-11 rounded-controle border border-borda bg-superficie px-3 text-sm text-texto">
+            <select aria-label={`Papel de ${name}`} value={role} disabled={pending} onChange={(e) => { const next = e.target.value; if (next === "admin" && !window.confirm(`Dar acesso de Administração a ${name}? A pessoa poderá ver o financeiro, mudar papéis e configurar a igreja.`)) return; run(() => changeMemberRoleAction({ membershipId, role: next })); }} className="min-h-11 rounded-controle border border-borda bg-superficie px-3 text-sm text-texto">
               {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => run(() => setMemberStatusAction({ membershipId, status: status === "active" ? "suspended" : "active" }))}>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => { if (status === "active" && !window.confirm(`Suspender ${name}? A pessoa perde o acesso à igreja até ser reativada.`)) return; run(() => setMemberStatusAction({ membershipId, status: status === "active" ? "suspended" : "active" })); }}>
               {status === "active" ? "Suspender" : "Reativar"}
             </Button>
           </div>
@@ -120,7 +124,7 @@ export function JoinLinkCard({ link }: { link: string | null }) {
           <input readOnly value={link} aria-label="Link da igreja" onFocus={(e) => e.currentTarget.select()} className="min-h-11 w-full rounded-controle border border-borda bg-fundo px-3 text-sm" />
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={copy}>{copied ? "Copiado" : "Copiar link"}</Button>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => run(rotateJoinLinkAction)}>Gerar novo link</Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => { if (!window.confirm("Gerar um novo link? O link atual para de funcionar para quem ainda não entrou.")) return; run(rotateJoinLinkAction); }}>Gerar novo link</Button>
             <Button type="button" variant="secondary" disabled={pending} onClick={() => run(disableJoinLinkAction)}>Desativar</Button>
           </div>
           <p className="text-xs text-texto-2">Gerar um novo link ou desativar faz o link atual parar de funcionar na hora.</p>

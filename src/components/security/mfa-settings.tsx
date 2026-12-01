@@ -31,6 +31,7 @@ export function MfaSettings({ factorId, promptEnrollment, redirectTo }: Props) {
   };
   const remove = () => {
     if (factorId === null) return;
+    if (!window.confirm("Remover o autenticador? Sua conta fica protegida só pela senha, e a área de administração exige um novo cadastro.")) return;
     setError(null);
     start(async () => {
       const r = await removeTotpFactorAction({ factorId });

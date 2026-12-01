@@ -82,7 +82,7 @@ export function PaymentSettings({ setup, mpStatus }: { setup: PaymentSetupView; 
             </dl>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" onClick={() => setEditing(true)}>Trocar chave</Button>
-              <Button type="button" variant="secondary" disabled={pending} onClick={() => run(removePixKeyAction)}>Remover</Button>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => { if (!window.confirm("Remover a chave Pix? Ninguém conseguirá contribuir pela chave até uma nova ser cadastrada.")) return; run(removePixKeyAction); }}>Remover</Button>
             </div>
           </div>
         ) : (
@@ -119,7 +119,7 @@ export function PaymentSettings({ setup, mpStatus }: { setup: PaymentSetupView; 
           {setup.mercadoPago !== null ? (
             <div className="flex flex-col gap-3">
               <p className="flex items-center gap-2 text-sm font-semibold text-sucesso"><CheckCircle2 aria-hidden="true" size={18} />Conectado à conta {setup.mercadoPago.mpUserId}{setup.mercadoPago.liveMode ? "" : " (modo de teste)"}</p>
-              <div><Button type="button" variant="secondary" disabled={pending} onClick={() => run(disconnectMercadoPagoAction)}>Desconectar</Button></div>
+              <div><Button type="button" variant="secondary" disabled={pending} onClick={() => { if (!window.confirm("Desconectar a conta do Mercado Pago? As contribuições por ela param até você conectar de novo.")) return; run(disconnectMercadoPagoAction); }}>Desconectar</Button></div>
               <p className="text-xs text-texto-2">Para revogar de vez o acesso, depois de desconectar entre no Mercado Pago da igreja em Seu perfil, Segurança, Aplicativos conectados.</p>
             </div>
           ) : setup.mercadoPagoAvailable ? (

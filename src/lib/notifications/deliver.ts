@@ -22,7 +22,7 @@ export interface DeliveryDeps {
   readonly store: DeliveryStore;
   readonly config: DeliveryConfig;
   readonly pushSender: PushSender | null;
-  readonly send?: (config: NonNullable<DeliveryConfig["email"]>, message: { to: string; email: ReturnType<typeof buildEmail> }) => Promise<SendOutcome>;
+  readonly send?: (config: NonNullable<DeliveryConfig["email"]>, message: { to: string; email: ReturnType<typeof buildEmail>; idempotencyKey?: string }) => Promise<SendOutcome>;
 }
 
 export interface DeliverySummary { readonly claimed: number; readonly sent: number; readonly failed: number; readonly skipped: number }
@@ -43,7 +43,7 @@ export async function processDeliveries(deps: DeliveryDeps, limit = 25): Promise
         if (item.email === null || item.email === "") { await deps.store.complete(item.deliveryId, "skipped", "sem e-mail do titular"); skipped += 1; continue; }
         // Sem URL pública o e-mail sairia sem o link de preferências (descadastro): não envia.
         if (deps.config.siteUrl === null) { await deps.store.complete(item.deliveryId, "skipped", "URL pública do app não configurada"); skipped += 1; continue; }
-        const outcome = await send(deps.config.email, { to: item.email, email: buildEmail({ title: item.title, body: item.body, linkPath: item.linkPath, siteUrl: deps.config.siteUrl }) });
+        const outcome = await send(deps.config.email, { to: item.email, idempotencyKey: item.deliveryId, email: buildEmail({ title: item.title, body: item.body, linkPath: item.linkPath, siteUrl: deps.config.siteUrl }) });
         if (outcome.ok) { await deps.store.complete(item.deliveryId, "sent", null); sent += 1; }
         else if (outcome.retriable) { await deps.store.complete(item.deliveryId, "failed", outcome.reason); failed += 1; }
         else { await deps.store.complete(item.deliveryId, "skipped", outcome.reason); skipped += 1; }

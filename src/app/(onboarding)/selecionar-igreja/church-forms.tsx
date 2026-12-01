@@ -23,10 +23,14 @@ type JoinValues = z.infer<typeof JoinSchema>;
 export function SwitchChurchButton({ churchId, label }: { churchId: string; label: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <Button variant="secondary" disabled={pending} onClick={() => start(async () => { const r = await switchChurchAction({ churchId }); if (r.ok) { router.replace("/dashboard"); router.refresh(); } })}>
-      {label}
-    </Button>
+    <span className="flex flex-col items-end gap-1">
+      <Button variant="secondary" disabled={pending} onClick={() => { setError(null); start(async () => { const r = await switchChurchAction({ churchId }); if (r.ok) { router.replace("/dashboard"); router.refresh(); } else setError(r.error.message); }); }}>
+        {label}
+      </Button>
+      {error ? <span role="alert" className="text-xs text-perigo">{error}</span> : null}
+    </span>
   );
 }
 

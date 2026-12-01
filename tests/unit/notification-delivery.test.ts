@@ -48,6 +48,17 @@ describe("e-mail", () => {
     expect(await sendEmail(cfg, msg, reply(503))).toMatchObject({ ok: false, retriable: true });
     expect(await sendEmail(cfg, msg, vi.fn<typeof fetch>().mockRejectedValue(new Error("rede")))).toMatchObject({ ok: false, retriable: true });
   });
+  it("envia chave de idempotência e prazo, e trata tempo esgotado como repetível", async () => {
+    const cfg = { apiKey: "re_x", from: "a@b.test" };
+    const msg = { to: "u@x.test", idempotencyKey: "d-1", email: buildEmail({ title: "t", body: null, linkPath: null, siteUrl: SITE }) };
+    const ok = vi.fn<typeof fetch>().mockResolvedValue(new Response("", { status: 200 }));
+    await sendEmail(cfg, msg, ok);
+    const init = ok.mock.calls[0]?.[1];
+    expect(new Headers(init?.headers).get("idempotency-key")).toBe("delivery-d-1");
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+    const slow = vi.fn<typeof fetch>().mockRejectedValue(new DOMException("t", "TimeoutError"));
+    expect(await sendEmail(cfg, msg, slow)).toEqual({ ok: false, retriable: true, reason: "tempo esgotado" });
+  });
 });
 
 describe("push", () => {

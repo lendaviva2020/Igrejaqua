@@ -26,6 +26,10 @@ const MyLineupRow = z.object({
 });
 export type MyLineup = z.infer<typeof MyLineupRow>;
 
+/** Escalas futuras de uma pessoa são poucas; o teto só protege contra volume anômalo. */
+const MY_LINEUP_FETCH_CAP = 200;
+const MY_LINEUP_SHOWN = 10;
+
 export async function listMyUpcomingLineup(churchId: string, membershipId: string): Promise<readonly MyLineup[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
@@ -35,10 +39,12 @@ export async function listMyUpcomingLineup(churchId: string, membershipId: strin
     .eq("ministry_memberships.membership_id", membershipId)
     .in("status", ["published", "confirmed"])
     .gte("event_sessions.starts_at", new Date().toISOString())
-    .order("starts_at", { referencedTable: "event_sessions" })
-    .limit(10);
+    .limit(MY_LINEUP_FETCH_CAP);
   if (error) throw new Error(`Falha ao listar escalas: ${error.message}`);
-  return z.array(MyLineupRow).parse(data);
+  // `order` com referencedTable ordena só a tabela embutida, não as linhas: a ordem por data é feita aqui.
+  return z.array(MyLineupRow).parse(data)
+    .sort((a, b) => Date.parse(a.event_sessions.starts_at) - Date.parse(b.event_sessions.starts_at))
+    .slice(0, MY_LINEUP_SHOWN);
 }
 
 const SessionRow = z.object({ id: z.string().uuid(), name: z.string(), starts_at: z.string(), ends_at: z.string(), ministry_id: z.string().uuid().nullable(), position: z.number() });

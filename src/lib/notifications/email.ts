@@ -29,18 +29,30 @@ ${link ? `<p style="margin:0 0 20px"><a href="${escapeHtml(link)}" style="displa
 
 export type SendOutcome = { readonly ok: true } | { readonly ok: false; readonly retriable: boolean; readonly reason: string };
 
-/** Resend (REST). Erros 4xx (exceto 408/429) não são repetidos; a mensagem de erro nunca inclui o corpo da resposta. */
-export async function sendEmail(config: EmailConfig, message: { to: string; email: BuiltEmail }, fetchImpl: typeof fetch = fetch): Promise<SendOutcome> {
+/** Um provedor lento não pode segurar o lote inteiro além do lease da fila. */
+export const EMAIL_TIMEOUT_MS = 10_000;
+
+/**
+ * Resend (REST). Erros 4xx (exceto 408/429) não são repetidos; a mensagem de erro nunca inclui o corpo da resposta.
+ * `idempotencyKey` (o id da entrega) faz o provedor descartar o reenvio quando o lease expira no meio do envio.
+ */
+export async function sendEmail(config: EmailConfig, message: { to: string; email: BuiltEmail; idempotencyKey?: string }, fetchImpl: typeof fetch = fetch): Promise<SendOutcome> {
   let response: Response;
   try {
     response = await fetchImpl("https://api.resend.com/emails", {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.apiKey}`,
+        ...(message.idempotencyKey === undefined ? {} : { "idempotency-key": `delivery-${message.idempotencyKey}` }),
+      },
       body: JSON.stringify({ from: config.from, to: [message.to], subject: message.email.subject, text: message.email.text, html: message.email.html }),
       cache: "no-store",
+      signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
     });
-  } catch {
-    return { ok: false, retriable: true, reason: "falha de rede" };
+  } catch (cause) {
+    const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
+    return { ok: false, retriable: true, reason: timedOut ? "tempo esgotado" : "falha de rede" };
   }
   if (response.ok) return { ok: true };
   const retriable = response.status === 408 || response.status === 429 || response.status >= 500;

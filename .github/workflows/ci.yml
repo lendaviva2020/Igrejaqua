@@ -31,6 +31,10 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: Varredura de segredos no bundle do navegador
+        run: npx vitest run tests/security
+        env:
+          IQ_REQUIRE_BUNDLE: "1"
 
   sql:
     name: Testes SQL (RLS e regras)

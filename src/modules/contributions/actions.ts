@@ -23,6 +23,18 @@ const ReviewSchema = z.object({ chargeId: z.string().uuid(), received: z.boolean
  * Gera o Pix de uma contribuição, SEMPRE para a conta da própria igreja:
  * Mercado Pago da igreja (confirmação automática) ou chave Pix da igreja (a tesouraria confirma).
  */
+/**
+ * Desfaz a cobrança que não pôde ser concluída. Se nem isso der certo, a falha fica no log com o id: a cobrança
+ * continua pendente e expira sozinha (expire_stale_charges), mas precisa ser rastreável.
+ */
+async function compensateCharge(churchId: string, chargeId: string): Promise<void> {
+  try {
+    await markChargeCancelled(churchId, chargeId);
+  } catch (cause) {
+    console.error("pix_charge_compensation_failed", chargeId, cause instanceof Error ? cause.message : "erro interno");
+  }
+}
+
 export async function createPixChargeAction(input: unknown): Promise<Result<{ chargeId: string }>> {
   const parsed = CreateChargeSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Dados inválidos.", zodFieldErrors(parsed.error.issues));
@@ -53,7 +65,7 @@ export async function createPixChargeAction(input: unknown): Promise<Result<{ ch
       });
       await attachStaticPix({ churchId: ctx.churchId, chargeId: charge.id, brCode, txid });
     } catch (cause) {
-      await markChargeCancelled(ctx.churchId, charge.id).catch(() => undefined);
+      await compensateCharge(ctx.churchId, charge.id);
       console.error("pix_key_charge_failed", cause instanceof Error ? cause.message : "erro interno");
       return fail("UNAVAILABLE", "Não foi possível gerar o Pix agora. Avise a administração da igreja.");
     }
@@ -63,7 +75,7 @@ export async function createPixChargeAction(input: unknown): Promise<Result<{ ch
 
   const user = await requireUser();
   if (user.email.length === 0) {
-    await markChargeCancelled(ctx.churchId, charge.id).catch(() => undefined);
+    await compensateCharge(ctx.churchId, charge.id);
     return fail("VALIDATION", "Sua conta precisa de um e-mail para gerar o Pix.");
   }
   // O Mercado Pago só aceita webhook em HTTPS público; sem URL pública, segue sem aviso (a cobrança é reconsultada).
@@ -80,7 +92,7 @@ export async function createPixChargeAction(input: unknown): Promise<Result<{ ch
     });
     await attachProviderPayment({ churchId: ctx.churchId, chargeId: charge.id, providerPaymentId: payment.providerPaymentId, qrCode: payment.qrCode, ticketUrl: payment.ticketUrl, expiresAt: payment.expiresAt });
   } catch (cause) {
-    await markChargeCancelled(ctx.churchId, charge.id).catch(() => undefined);
+    await compensateCharge(ctx.churchId, charge.id);
     console.error("pix_charge_failed", cause instanceof MercadoPagoError ? cause.message : "erro interno");
     return fail("UNAVAILABLE", "Não foi possível gerar o Pix agora. Tente novamente em instantes.");
   }
