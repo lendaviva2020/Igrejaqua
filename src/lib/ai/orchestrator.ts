@@ -10,6 +10,7 @@ import { buildContext, buildPayload, resolveProposal, type Slot } from "@/lib/ai
 import { parseAiScheduleOutput } from "@/lib/ai/schemas/schedule";
 import { validateSchedule, type Violation } from "@/lib/ai/validators/schedule";
 import { allow } from "@/lib/security/rate-limit";
+import { finishAiRun } from "@/lib/ai/finish-run";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fail, fromPostgrestError, ok, type Result } from "@/lib/result";
 
@@ -82,10 +83,7 @@ export async function runScheduleSuggestion(
   const runId = RpcUuid.parse(begin.data);
 
   const finish = async (status: "validated" | "validation_failed" | "error", model: string | null, tokens: { prompt: number; completion: number }, raw: unknown, report: unknown): Promise<void> => {
-    const { error } = await supabase.rpc("ai_finish_run", {
-      p_run: runId, p_status: status, p_model: model ?? "", p_request_tokens: tokens.prompt, p_response_tokens: tokens.completion, p_raw: raw, p_report: report,
-    });
-    if (error) console.error("ai_finish_failed", error.code);
+    await finishAiRun({ runId, actor: input.userId, status, model, promptTokens: tokens.prompt, completionTokens: tokens.completion, raw, report });
   };
 
   let completion;

@@ -6,6 +6,7 @@ import { ASSIST_LIMITS, parseAiConfig } from "@/lib/ai/config";
 import { parseAiJson } from "@/lib/ai/schemas/assist";
 import { fail, fromPostgrestError, ok, type Result } from "@/lib/result";
 import { allow } from "@/lib/security/rate-limit";
+import { finishAiRun } from "@/lib/ai/finish-run";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type AssistKind = "content_draft" | "bible_explain" | "pastoral_insights" | "chord_draft";
@@ -49,10 +50,7 @@ export async function runAssist<T>(req: AssistRequest<T>, deps: AssistDeps = {})
   if (runId === null) return fail("INTERNAL", "Não foi possível registrar o uso da IA.");
 
   const finish = async (status: "generated" | "error", model: string | null, prompt: number, completion: number, report: Record<string, string> | null): Promise<void> => {
-    const { error } = await supabase.rpc("ai_finish_run", {
-      p_run: runId, p_status: status, p_model: model ?? "", p_request_tokens: prompt, p_response_tokens: completion, p_raw: null, p_report: report,
-    });
-    if (error) console.error("ai_assist_finish_failed", req.kind, error.code);
+    await finishAiRun({ runId, actor: req.userId, status, model, promptTokens: prompt, completionTokens: completion, raw: null, report });
   };
 
   let result;

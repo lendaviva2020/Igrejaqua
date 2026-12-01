@@ -13,7 +13,10 @@ create table if not exists auth.users (
 create or replace function auth.uid() returns uuid language sql stable as
 $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function auth.jwt() returns jsonb language sql stable as
-$$ select jsonb_build_object('sub', current_setting('request.jwt.claim.sub', true), 'email', current_setting('request.jwt.claim.email', true)) $$;
+$$ select jsonb_build_object('sub', current_setting('request.jwt.claim.sub', true), 'email', current_setting('request.jwt.claim.email', true),
+     -- Nível de autenticação da sessão (Supabase: aal1 = só senha, aal2 = segundo fator). Padrão aal2 nos testes;
+     -- os testes de MFA definem request.jwt.claim.aal = 'aal1'.
+     'aal', coalesce(nullif(current_setting('request.jwt.claim.aal', true), ''), 'aal2')) $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 create schema if not exists extensions;

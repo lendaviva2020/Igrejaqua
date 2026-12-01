@@ -2,7 +2,7 @@
 -- Roda como superusuário e alterna para `authenticated` (como o PostgREST/Supabase faz).
 \set ON_ERROR_STOP on
 create schema if not exists tests;
-grant usage on schema tests to authenticated, anon;
+grant usage on schema tests to authenticated, anon, service_role;
 
 create or replace function tests.login(p_uid uuid, p_email text) returns void language plpgsql as $$
 begin
@@ -11,11 +11,18 @@ begin
 end $$;
 
 create or replace function tests.denied(p_label text, p_sql text) returns void language plpgsql as $$
+declare v_state text; v_msg text;
 begin
   begin
     execute p_sql;
   exception when others then
-    return; -- negado como esperado (erro de privilégio, RLS, FK, trigger…)
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+    -- Só conta como negação erro de permissão (42501), regra/integridade (23xxx, P0xxx, 22xxx, 55000, 54000…).
+    -- Erro do próprio SQL do teste (classe 42: tabela/coluna/função inexistente, sintaxe, tipo) é FALHA do teste.
+    if v_state like '42%' and v_state <> '42501' then
+      raise exception 'FALHA [%]: SQL do teste inválido (SQLSTATE %): %', p_label, v_state, v_msg;
+    end if;
+    return;
   end;
   raise exception 'FALHA [%]: deveria ter sido negado', p_label;
 end $$;
@@ -26,7 +33,7 @@ begin
     raise exception 'FALHA [%]: esperado %, obtido %', p_label, p_expected, p_actual;
   end if;
 end $$;
-grant execute on all functions in schema tests to authenticated, anon;
+grant execute on all functions in schema tests to authenticated, anon, service_role;
 
 -- ---------- Setup (superusuário) ----------
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -579,9 +586,16 @@ set role authenticated;
 select public.ai_begin_schedule_run(:'s_ai','schedule-v1','digest1') as run_ai \gset
 select tests.eq('execução criada como pending', (select count(*) from public.ai_generation_runs where id = :'run_ai' and status = 'pending' and requested_by = '00000000-0000-0000-0000-0000000000a3'), 1);
 select tests.denied('aceitar antes de validar', format($q$select public.ai_accept_schedule_run(%L)$q$, :'run_ai'));
-select tests.denied('status final inválido', format($q$select public.ai_finish_run(%L,'accepted','m',1,1,'{}','{}')$q$, :'run_ai'));
-select public.ai_finish_run(:'run_ai','validated','modelo-x',10,5,'{"assignments":[]}', jsonb_build_object('ok', true, 'accepted', jsonb_build_array(jsonb_build_object('ministry_membership_id', :'mm_ai', 'function', 'bateria'))));
-select tests.denied('execução finalizada não finaliza de novo', format($q$select public.ai_finish_run(%L,'error','m',1,1,'{}','{}')$q$, :'run_ai'));
+-- IQ-013: o cliente não grava o resultado da IA ("validado", relatório, tokens); só o servidor.
+select tests.denied('cliente não finaliza a própria execução', format($q$select public.ai_finish_run(%L,'validated','m',1,1,'{}','{"ok":true}')$q$, :'run_ai'));
+select tests.denied('cliente não usa a versão do servidor', format($q$select public.ai_finish_run_server(%L,'00000000-0000-0000-0000-0000000000a3','validated','m',1,1,'{}','{}')$q$, :'run_ai'));
+reset role;
+set role service_role;
+select tests.denied('status final inválido', format($q$select public.ai_finish_run_server(%L,'00000000-0000-0000-0000-0000000000a3','accepted','m',1,1,'{}','{}')$q$, :'run_ai'));
+select tests.denied('tokens negativos', format($q$select public.ai_finish_run_server(%L,'00000000-0000-0000-0000-0000000000a3','error','m',-5,1,'{}','{}')$q$, :'run_ai'));
+select tests.denied('servidor não finaliza execução em nome de outra pessoa', format($q$select public.ai_finish_run_server(%L,'00000000-0000-0000-0000-0000000000a2','error','m',1,1,'{}','{}')$q$, :'run_ai'));
+select public.ai_finish_run_server(:'run_ai','00000000-0000-0000-0000-0000000000a3','validated','modelo-x',10,5,'{"assignments":[]}', jsonb_build_object('ok', true, 'accepted', jsonb_build_array(jsonb_build_object('ministry_membership_id', :'mm_ai', 'function', 'bateria'))));
+select tests.denied('execução finalizada não finaliza de novo', format($q$select public.ai_finish_run_server(%L,'00000000-0000-0000-0000-0000000000a3','error','m',1,1,'{}','{}')$q$, :'run_ai'));
 reset role;
 
 select tests.login('00000000-0000-0000-0000-0000000000a2','a2@a.test');
@@ -597,7 +611,11 @@ select tests.eq('rascunho nasce draft/source=ai com ai_run_id', (select count(*)
 select tests.eq('execução marcada accepted', (select count(*) from public.ai_generation_runs where id = :'run_ai' and status = 'accepted' and accepted_at is not null), 1);
 select tests.denied('aceite repetido', format($q$select public.ai_accept_schedule_run(%L)$q$, :'run_ai'));
 select public.ai_begin_schedule_run(:'s_ai','schedule-v1','digest2') as run_ai2 \gset
-select public.ai_finish_run(:'run_ai2','validation_failed','modelo-x',10,5,'{}','{"ok":false,"accepted":[]}');
+reset role;
+set role service_role;
+select public.ai_finish_run_server(:'run_ai2','00000000-0000-0000-0000-0000000000a3','validation_failed','modelo-x',10,5,'{}','{"ok":false,"accepted":[]}');
+reset role;
+set role authenticated;
 select tests.denied('sugestão reprovada na validação não vira rascunho', format($q$select public.ai_accept_schedule_run(%L)$q$, :'run_ai2'));
 select public.ai_discard_run(:'run_ai2');
 select tests.eq('execução descartada', (select count(*) from public.ai_generation_runs where id = :'run_ai2' and status = 'discarded'), 1);
@@ -665,7 +683,7 @@ select tests.denied('admin não executa a retenção', $q$select private.run_ret
 reset role;
 
 -- ---------- Fila de entrega (e-mail e push) ----------
-insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret) values ('00000000-0000-0000-0000-0000000000a2', 'https://push.exemplo.test/a2', 'chave-p256', 'chave-auth');
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret) values ('00000000-0000-0000-0000-0000000000a2', 'https://fcm.googleapis.com/fcm/send/a2', 'chave-p256', 'chave-auth');
 insert into public.notification_preferences (church_id, user_id, category, channel, enabled) values
   (:'church_a','00000000-0000-0000-0000-0000000000a2','escala','email', true),
   (:'church_a','00000000-0000-0000-0000-0000000000a2','comunicado','push', false);
@@ -711,36 +729,39 @@ select tests.eq('envio concluído', (select count(*) from public.notification_de
 update public.notification_deliveries set attempts = 5 where id = :'d_email';
 set role service_role;
 select public.complete_notification_delivery(:'d_email', 'failed', 'definitivo');
-select public.drop_push_subscription('https://push.exemplo.test/a2');
+select public.drop_push_subscription('https://fcm.googleapis.com/fcm/send/a2');
 reset role;
 select tests.eq('após 5 tentativas a falha é definitiva', (select count(*) from public.notification_deliveries where id = :'d_email' and status = 'failed'), 1);
-select tests.eq('inscrição morta removida', (select count(*) from public.push_subscriptions where endpoint = 'https://push.exemplo.test/a2'), 0);
+select tests.eq('inscrição morta removida', (select count(*) from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/a2'), 0);
 select tests.eq('excluir a notificação remove a entrega (cascade)', (select count(*) from (select 1) x where (select count(*) from public.notification_deliveries) = 2), 1);
 
 
 -- ---------- Inscrição de push: aparelho compartilhado ----------
 select tests.login('00000000-0000-0000-0000-0000000000a2','a2@a.test');
 set role authenticated;
-select tests.denied('endpoint http (inseguro) é recusado', $q$select public.save_push_subscription('http://push.exemplo.test/xxxxxxxx','p256dh-p256dh-p256dh-p256','auth-auth-auth')$q$);
-select tests.denied('chave curta é recusada', $q$select public.save_push_subscription('https://push.exemplo.test/xxxxxxxx','curta','auth-auth-auth')$q$);
-select public.save_push_subscription('https://push.exemplo.test/compartilhado','p256dh-p256dh-p256dh-p256','auth-auth-auth');
-select tests.eq('a2 tem a inscrição', (select count(*) from public.push_subscriptions where endpoint = 'https://push.exemplo.test/compartilhado' and user_id = '00000000-0000-0000-0000-0000000000a2'), 1);
+select tests.denied('endpoint http (inseguro) é recusado', $q$select public.save_push_subscription('http://fcm.googleapis.com/fcm/send/xxxxxxxx','p256dh-p256dh-p256dh-p256','auth-auth-auth')$q$);
+select tests.denied('chave curta é recusada', $q$select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/xxxxxxxx','curta','auth-auth-auth')$q$);
+select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/compartilhado','p256dh-p256dh-p256dh-p256','auth-auth-auth');
+select tests.eq('a2 tem a inscrição', (select count(*) from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/compartilhado' and user_id = '00000000-0000-0000-0000-0000000000a2'), 1);
 reset role;
 select tests.login('00000000-0000-0000-0000-0000000000a4','a4@a.test');
 set role authenticated;
-select tests.eq('a4 não remove inscrição alheia', (select count(*) from (select public.remove_push_subscription('https://push.exemplo.test/compartilhado')) x), 1);
+select tests.eq('a4 não remove inscrição alheia', (select count(*) from (select public.remove_push_subscription('https://fcm.googleapis.com/fcm/send/compartilhado')) x), 1);
 reset role;
-select tests.eq('inscrição de a2 segue intacta após tentativa de a4', (select count(*) from public.push_subscriptions where endpoint = 'https://push.exemplo.test/compartilhado'), 1);
+select tests.eq('inscrição de a2 segue intacta após tentativa de a4', (select count(*) from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/compartilhado'), 1);
 select tests.login('00000000-0000-0000-0000-0000000000a4','a4@a.test');
 set role authenticated;
-select public.save_push_subscription('https://push.exemplo.test/compartilhado','p256dh-novo-novo-novo-nov','auth-novo-novo');
+select tests.denied('quem só conhece o endereço não toma a inscrição alheia', $q$select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/compartilhado','p256dh-novo-novo-novo-nov','auth-novo-novo')$q$);
+select tests.denied('endpoint fora dos serviços de push é recusado', $q$select public.save_push_subscription('https://169.254.169.254/latest/meta-data/x','p256dh-p256dh-p256dh-p256','auth-auth-auth')$q$);
+-- Mesmo navegador (mesmas chaves) com outra conta: assume o endpoint.
+select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/compartilhado','p256dh-p256dh-p256dh-p256','auth-auth-auth');
 reset role;
-select tests.eq('o último a entrar assume o endpoint (sem duplicar)', (select count(*) from public.push_subscriptions where endpoint = 'https://push.exemplo.test/compartilhado' and user_id = '00000000-0000-0000-0000-0000000000a4'), 1);
+select tests.eq('o último a entrar no mesmo navegador assume o endpoint (sem duplicar)', (select count(*) from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/compartilhado' and user_id = '00000000-0000-0000-0000-0000000000a4'), 1);
 select tests.login('00000000-0000-0000-0000-0000000000a4','a4@a.test');
 set role authenticated;
-select public.remove_push_subscription('https://push.exemplo.test/compartilhado');
+select public.remove_push_subscription('https://fcm.googleapis.com/fcm/send/compartilhado');
 reset role;
-select tests.eq('dono remove a própria inscrição', (select count(*) from public.push_subscriptions where endpoint = 'https://push.exemplo.test/compartilhado'), 0);
+select tests.eq('dono remove a própria inscrição', (select count(*) from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/compartilhado'), 0);
 
 -- ---------- Auditoria imutável; anon sem acesso ----------
 select tests.login('00000000-0000-0000-0000-0000000000a1','a1@a.test');

@@ -8,8 +8,19 @@ begin
   perform set_config('request.jwt.claim.email', p_email, false);
 end $$;
 create or replace function tests.denied(p_label text, p_sql text) returns void language plpgsql as $$
+declare v_state text; v_msg text;
 begin
-  begin execute p_sql; exception when others then return; end;
+  begin
+    execute p_sql;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+    -- Só conta como negação erro de permissão (42501), regra/integridade (23xxx, P0xxx, 22xxx, 55000, 54000…).
+    -- Erro do próprio SQL do teste (classe 42: tabela/coluna/função inexistente, sintaxe, tipo) é FALHA do teste.
+    if v_state like '42%' and v_state <> '42501' then
+      raise exception 'FALHA [%]: SQL do teste inválido (SQLSTATE %): %', p_label, v_state, v_msg;
+    end if;
+    return;
+  end;
   raise exception 'FALHA [%]: deveria ter sido negado', p_label;
 end $$;
 create or replace function tests.eq(p_label text, p_actual bigint, p_expected bigint) returns void language plpgsql as $$
@@ -40,7 +51,8 @@ select tests.denied('sem declaração de direito não cadastra', format($q$selec
 select tests.denied('compasso inválido', format($q$select public.create_song(%L,'X','A','G','[G]la', p_time_signature => '4/5', p_rights_confirmed => true)$q$, :'ch'));
 select public.create_song(:'ch','Colada','Banda','G','[G]la', p_album => 'Ao Vivo', p_time_signature => '6/8', p_rights_confirmed => true,
   p_source_type => 'cifraclub', p_source_url => 'https://www.cifraclub.com.br/banda/colada/', p_attribution => 'Banda') as song_c \gset
-select public.create_song(:'ch','Hino antigo','Autor','D','[D]la', p_origin => 'public_domain', p_source_type => 'library') as song_pd \gset
+select tests.denied('domínio público só pela Biblioteca aberta (IQ-017)', format($q$select public.create_song(%L,'Falso PD','A','G','[G]la', p_origin => 'public_domain')$q$, :'ch'));
+select public.create_song(:'ch','Hino antigo','Autor','D','[D]la', p_reference_url => 'https://worshipcommons.org/songs/hino-antigo', p_origin => 'public_domain', p_source_type => 'library') as song_pd \gset
 select tests.eq('música colada guarda quem declarou', (select count(*) from public.songs where id = :'song_c' and content_origin = 'user_provided' and rights_confirmed_by = '00000000-0000-0000-0000-000000f1d001' and album = 'Ao Vivo' and not redistribution_allowed), 1);
 select tests.eq('compasso na versão', (select count(*) from public.song_versions where song_id = :'song_c' and time_signature = '6/8'), 1);
 select tests.eq('fonte registrada como fornecida pela igreja', (select count(*) from public.song_sources where song_id = :'song_c' and source_type = 'cifraclub' and permission_status = 'user_provided'), 1);

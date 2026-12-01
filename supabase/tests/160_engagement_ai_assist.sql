@@ -8,8 +8,19 @@ begin
   perform set_config('request.jwt.claim.email', p_email, false);
 end $$;
 create or replace function tests.denied(p_label text, p_sql text) returns void language plpgsql as $$
+declare v_state text; v_msg text;
 begin
-  begin execute p_sql; exception when others then return; end;
+  begin
+    execute p_sql;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+    -- Só conta como negação erro de permissão (42501), regra/integridade (23xxx, P0xxx, 22xxx, 55000, 54000…).
+    -- Erro do próprio SQL do teste (classe 42: tabela/coluna/função inexistente, sintaxe, tipo) é FALHA do teste.
+    if v_state like '42%' and v_state <> '42501' then
+      raise exception 'FALHA [%]: SQL do teste inválido (SQLSTATE %): %', p_label, v_state, v_msg;
+    end if;
+    return;
+  end;
   raise exception 'FALHA [%]: deveria ter sido negado', p_label;
 end $$;
 create or replace function tests.eq(p_label text, p_actual bigint, p_expected bigint) returns void language plpgsql as $$
@@ -137,7 +148,11 @@ update public.church_settings set ai_enabled = true, ai_data_sharing_consent_at 
 select tests.login('00000000-0000-0000-0000-000000e9e001','dono@eng.test');
 set role authenticated;
 select public.ai_begin_assist_run(:'ch', 'pastoral_insights', 'insights-v1', repeat('a', 64)) as run_dono \gset
-select public.ai_finish_run(:'run_dono', 'generated', 'deepseek/deepseek-v4-flash', 100, 50, null, null);
+reset role;
+set role service_role;
+select public.ai_finish_run_server(:'run_dono', '00000000-0000-0000-0000-000000e9e001', 'generated', 'deepseek/deepseek-v4-flash', 100, 50, null, null);
+reset role;
+set role authenticated;
 select tests.denied('tipo inválido', format($q$select public.ai_begin_assist_run(%L, 'schedule', 'x', null)$q$, :'ch'));
 select tests.denied('digest inválido', format($q$select public.ai_begin_assist_run(%L, 'bible_explain', 'x', 'nao-hex')$q$, :'ch'));
 reset role;

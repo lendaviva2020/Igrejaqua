@@ -8,8 +8,19 @@ begin
   perform set_config('request.jwt.claim.email', p_email, false);
 end $$;
 create or replace function tests.denied(p_label text, p_sql text) returns void language plpgsql as $$
+declare v_state text; v_msg text;
 begin
-  begin execute p_sql; exception when others then return; end;
+  begin
+    execute p_sql;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+    -- Só conta como negação erro de permissão (42501), regra/integridade (23xxx, P0xxx, 22xxx, 55000, 54000…).
+    -- Erro do próprio SQL do teste (classe 42: tabela/coluna/função inexistente, sintaxe, tipo) é FALHA do teste.
+    if v_state like '42%' and v_state <> '42501' then
+      raise exception 'FALHA [%]: SQL do teste inválido (SQLSTATE %): %', p_label, v_state, v_msg;
+    end if;
+    return;
+  end;
   raise exception 'FALHA [%]: deveria ter sido negado', p_label;
 end $$;
 create or replace function tests.eq_text(p_label text, p_actual text, p_expected text) returns void language plpgsql as $$
