@@ -19,7 +19,7 @@ export async function createVisitorAction(input: unknown): Promise<Result<{ crea
     full_name: parsed.data.fullName,
     phone: parsed.data.phone ?? null,
     email: parsed.data.email ?? null,
-    contact_consent_at: hasContact ? new Date().toISOString() : null,
+    contact_consent_at: hasContact && parsed.data.contactConsent ? new Date().toISOString() : null,
     source: parsed.data.source ?? null,
     notes: parsed.data.notes ?? null,
     ...(parsed.data.firstVisitOn === undefined ? {} : { first_visit_on: parsed.data.firstVisitOn }),

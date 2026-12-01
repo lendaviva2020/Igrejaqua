@@ -11,24 +11,31 @@ const secret = "segredo-de-teste-123";
 const sign = (manifest: string): string => createHmac("sha256", secret).update(manifest).digest("hex");
 
 describe("assinatura do webhook Mercado Pago", () => {
-  const base = { xRequestId: "req-1", dataId: "ABC123", secret } as const;
+  const TS = 1742505638683;
+  const base = { xRequestId: "req-1", dataId: "ABC123", secret, nowMs: TS + 1000 } as const;
   it("aceita assinatura válida (id em minúsculas no manifesto)", () => {
-    const v1 = sign("id:abc123;request-id:req-1;ts:1742505638683;");
-    expect(verifyMercadoPagoSignature({ ...base, xSignature: `ts=1742505638683,v1=${v1}` })).toBe(true);
+    const v1 = sign(`id:abc123;request-id:req-1;ts:${TS};`);
+    expect(verifyMercadoPagoSignature({ ...base, xSignature: `ts=${TS},v1=${v1}` })).toBe(true);
   });
-  it("omite pares ausentes do manifesto", () => {
+  it("omite pares ausentes do manifesto e aceita ts em segundos", () => {
     const v1 = sign("ts:1700000000;");
-    expect(verifyMercadoPagoSignature({ xSignature: `ts=1700000000,v1=${v1}`, xRequestId: null, dataId: null, secret })).toBe(true);
+    expect(verifyMercadoPagoSignature({ xSignature: `ts=1700000000,v1=${v1}`, xRequestId: null, dataId: null, secret, nowMs: 1_700_000_000_000 + 5000 })).toBe(true);
   });
   it("rejeita corpo adulterado (outro data.id)", () => {
-    const v1 = sign("id:abc123;request-id:req-1;ts:1;");
-    expect(verifyMercadoPagoSignature({ ...base, dataId: "OUTRO", xSignature: `ts=1,v1=${v1}` })).toBe(false);
+    const v1 = sign(`id:abc123;request-id:req-1;ts:${TS};`);
+    expect(verifyMercadoPagoSignature({ ...base, dataId: "OUTRO", xSignature: `ts=${TS},v1=${v1}` })).toBe(false);
+  });
+  it("rejeita assinatura velha ou do futuro (reenvio de captura)", () => {
+    const v1 = sign(`id:abc123;request-id:req-1;ts:${TS};`);
+    expect(verifyMercadoPagoSignature({ ...base, nowMs: TS + 2 * 3600_000, xSignature: `ts=${TS},v1=${v1}` })).toBe(false);
+    expect(verifyMercadoPagoSignature({ ...base, nowMs: TS - 2 * 3600_000, xSignature: `ts=${TS},v1=${v1}` })).toBe(false);
+    expect(verifyMercadoPagoSignature({ ...base, xSignature: `ts=abc,v1=${v1}` })).toBe(false);
   });
   it("rejeita segredo errado, header ausente ou malformado", () => {
-    const v1 = sign("id:abc123;request-id:req-1;ts:1;");
-    expect(verifyMercadoPagoSignature({ ...base, secret: "outro-segredo", xSignature: `ts=1,v1=${v1}` })).toBe(false);
+    const v1 = sign(`id:abc123;request-id:req-1;ts:${TS};`);
+    expect(verifyMercadoPagoSignature({ ...base, secret: "outro-segredo", xSignature: `ts=${TS},v1=${v1}` })).toBe(false);
     expect(verifyMercadoPagoSignature({ ...base, xSignature: null })).toBe(false);
-    expect(verifyMercadoPagoSignature({ ...base, xSignature: "ts=1,v1=zz" })).toBe(false);
+    expect(verifyMercadoPagoSignature({ ...base, xSignature: `ts=${TS},v1=zz` })).toBe(false);
     expect(verifyMercadoPagoSignature({ ...base, xSignature: `v1=${v1}` })).toBe(false);
   });
 });

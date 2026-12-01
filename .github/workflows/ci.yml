@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Tipos, lint, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valores públicos de formato válido só para o build; nenhuma chamada real ao Supabase acontece no CI.
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_build_only_0000000000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  sql:
+    name: Testes SQL (RLS e regras)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        supabase_default_privs: ["0", "1"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pgtest
+          POSTGRES_PASSWORD: pgtest
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pgtest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: pgtest
+      PGPASSWORD: pgtest
+      IQ_SUPABASE_DEFAULT_PRIVS: ${{ matrix.supabase_default_privs }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+      - run: bash supabase/tests/run.sh

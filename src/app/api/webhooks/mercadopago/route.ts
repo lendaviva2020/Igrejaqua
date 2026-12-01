@@ -6,7 +6,7 @@ import { syncChargeFromProvider } from "@/modules/contributions/sync";
 
 export const dynamic = "force-dynamic";
 
-const Body = z.object({ type: z.string().optional(), data: z.object({ id: z.union([z.string(), z.number()]).transform(String) }).optional() });
+const Body = z.object({ type: z.string().optional() });
 
 /**
  * Webhook do Mercado Pago (aplicativo do IGREJAQUA; os pagamentos são das contas das igrejas).
@@ -20,12 +20,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const url = new URL(request.url);
   const rawBody: unknown = await request.json().catch(() => null);
   const body = Body.safeParse(rawBody);
-  const dataId = url.searchParams.get("data.id") ?? (body.success ? (body.data.data?.id ?? null) : null);
+  // Só o `data.id` da query entra no manifesto assinado; o do corpo não é confiável e não é usado.
+  const dataId = url.searchParams.get("data.id");
 
   const valid = verifyMercadoPagoSignature({
     xSignature: request.headers.get("x-signature"),
     xRequestId: request.headers.get("x-request-id"),
-    dataId: url.searchParams.get("data.id"),
+    dataId,
     secret,
   });
   if (!valid) return NextResponse.json({ ok: false }, { status: 401 });
